@@ -9,7 +9,17 @@ A **CrewAI Flow** coordinates two agent crews:
 | **Data Analyst** (agents: Data Validator, Contract Author, Insights Analyst) | Ingest, validate, clean, EDA, business insights, dataset contract | `clean_data.csv`, `eda_report.html`, `insights.md`, `dataset_contract.json` (+ `data_quality.md`, `dataset_contract.md`) |
 | **Data Scientist** (agents: Feature Analyst, Model Evaluator, Model Card) | Validate contract, feature engineering, train & compare models, model card | `features.csv`, `model.pkl`, `evaluation_report.md`, `model_card.md` (+ `features.md`, `evaluation_interpretation.md`) |
 
-A **Streamlit app** runs a *visit simulation*: it scores a completed session from the dataset and shows the purchase probability, the segment, and the recommended intervention.
+A multi-page **Streamlit app** reads the artifacts the Flow writes:
+
+| Page | What it shows |
+|---|---|
+| **Overview** | KPIs, the three segments (actual vs predicted purchase rate), the intervention plan by visitor type, model vs reality by month, and a campaign calculator (the uplifts are your own assumptions, because the data record no interventions) |
+| **Visit simulation** | Replays one completed test visit: probability, score drivers, the fixed rule's decision, the intervention agent's message, and a what-if lab |
+| **Session explorer** | All scored test visits, filterable and exportable to CSV, with one click into the simulation |
+| **Customer insights** | EDA charts from `eda_stats.json` and the Insights Analyst agent's findings |
+| **Model performance** | PR and ROC curves (main vs PageValues comparison), score distribution with the thresholds, calibration, segments, permutation importance, model selection, model card |
+| **Agents & pipeline** | The last Flow run (`logs/flow_last_run.json`), every gate, and the outputs of all 7 agents |
+| **Data & contract** | Data quality checks, cleaning actions, the split, and the searchable dataset contract |
 
 ## Dataset
 
@@ -38,7 +48,7 @@ src/config.yaml       seed, paths, thresholds, rules, agent settings
 src/tools/            deterministic Python tools (cleaning, validation, training)
 src/agents/           intervention agent (acts after the rule decides)
 src/crews/            CrewAI crews
-app/                  Streamlit app
+app/                  Streamlit app: streamlit_app.py (navigation), ui.py (shared), views/ (one page each)
 logs/                 run logs
 ```
 
@@ -55,7 +65,7 @@ copy .env.example .env          # then add your LLM API key
 
 ```bash
 python -m src.flow                  # whole pipeline: raw CSV -> artifacts, with validation gates
-streamlit run app/streamlit_app.py  # visit simulation at http://localhost:8501
+streamlit run app/streamlit_app.py  # the app at http://localhost:8501
 ```
 
 `python -m src.flow --plot` also opens an interactive diagram of the flow.

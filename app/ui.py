@@ -305,6 +305,8 @@ CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 .stApp, .stApp p, .stApp li, .stApp label, .stApp input, .stApp button p, .stApp td, .stApp th {font-family: 'Inter', sans-serif;}
 header[data-testid="stHeader"] {background: transparent;}
+/* Streamlit adds a "link to heading" icon to every HTML heading; these headings are design, not docs */
+[data-testid="stHeaderActionElements"] {display: none !important;}
 .block-container {padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1240px;}
 @keyframes rise {from {opacity: 0; transform: translateY(8px);} to {opacity: 1; transform: none;}}
 @keyframes sweep {from {transform: rotate(0deg);}}

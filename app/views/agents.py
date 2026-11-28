@@ -66,21 +66,71 @@ ui.kpis([
 ])
 
 # --------------------------------------------------------------------------- flow strip
-ui.section("The Flow", "every gate can stop the run: later stages are skipped, nothing half-built is handed on")
-order = ["analyst_stage", "validator_stage", "validator_gate", "contract_stage", "contract_gate", "insights_stage",
-         "insights_gate", "handoff_gate", "scientist_stage", "feature_stage", "feature_gate", "evaluator_stage",
-         "evaluator_gate", "model_card_stage", "model_card_gate", "app_gate", "intervention_stage", "intervention_gate"]
-chips = []
-for name in order:
-    s = steps.get(name)
-    cls = "fail" if s and not s["ok"] else ("gate" if name.endswith("_gate") else "ok") if s else ""
-    mark = "✕ " if s and not s["ok"] else ("◆ " if name.endswith("_gate") else "✓ ") if s else ""
-    chips.append(f'<span class="st {cls}">{mark}{name}</span>')
-strip = '<span class="ar">→</span>'.join(chips)
-html(f'<div class="card"><div class="flow">{strip}</div></div>')
-if not run:
-    st.info("No `logs/flow_last_run.json` here (logs are not committed). Run `python -m src.flow` to record a run; "
-            "the agent outputs below come from the committed artifacts.")
+# Lanes of the Flow: (step name, kind, label). kind: tool | agent | gate | end
+LANES = [
+    ("DATA ANALYST CREW", [("analyst_stage", "tool", "Clean + contract"), ("validator_stage", "agent", "Data Validator"),
+                           ("validator_gate", "gate", "data_ok"), ("contract_stage", "agent", "Contract Author"),
+                           ("contract_gate", "gate", "contract_ok"), ("insights_stage", "agent", "Insights Analyst"),
+                           ("insights_gate", "gate", "insights_ok"), ("handoff_gate", "gate", "handoff_ok")]),
+    ("DATA SCIENTIST CREW", [("scientist_stage", "tool", "Train + evaluate"), ("feature_stage", "agent", "Feature Analyst"),
+                             ("feature_gate", "gate", "features_ok"), ("evaluator_stage", "agent", "Model Evaluator"),
+                             ("evaluator_gate", "gate", "eval_ok"), ("model_card_stage", "agent", "Model Card"),
+                             ("model_card_gate", "gate", "card_ok"), ("app_gate", "gate", "ready")]),
+    ("APP", [("intervention_stage", "agent", "Intervention"), ("intervention_gate", "gate", "agent_ok"),
+             ("finish", "end", "Ready to serve")]),
+]
+
+
+def pipeline_svg() -> str:
+    W, row_h, x0, top = 1000, 92, 150, 18
+    widths = {"tool": 126, "agent": 124, "gate": 34, "end": 118}
+    gap = 16
+    out, prev_end = [], None
+    for li, (lane, items) in enumerate(LANES):
+        cy = top + li * row_h + 30
+        out.append(f'<text x="0" y="{cy + 4}" class="ln">{lane}</text>')
+        out.append(f'<line x1="0" y1="{cy + 40}" x2="{W}" y2="{cy + 40}" class="sep"/>' if li < len(LANES) - 1 else "")
+        x = x0
+        for k, (name, kind, label) in enumerate(items):
+            s = steps.get(name)
+            state = "fail" if s and not s["ok"] else "ok" if (s or (name == "finish" and run and run["status"] == "success")) else "na"
+            w = widths[kind]
+            if k == 0 and prev_end is not None:   # elbow connector from the previous lane
+                px, py = prev_end
+                mid = cy - row_h / 2 + 6
+                out.append(f'<path d="M{px},{py} V{mid} H{x - 8} V{cy - 6}" class="ar" marker-end="url(#tip)"/>')
+            elif k > 0:
+                out.append(f'<line x1="{x - gap + 2}" y1="{cy}" x2="{x - 3}" y2="{cy}" class="ar" marker-end="url(#tip)"/>')
+            tip = f'{name}: {"passed" if state == "ok" else "FAILED" if state == "fail" else "not run"}'
+            if s:
+                tip += f' · {s["seconds"]:.2f}s · ' + " | ".join(s["details"])[:400]
+            if kind == "gate":
+                cx = x + w / 2
+                # two gates in a row: put the second label above the diamond so the labels never collide
+                label_y = cy - 22 if k > 0 and items[k - 1][1] == "gate" else cy + 30
+                out.append(f'<g class="gt {state}"><title>{esc(tip)}</title><path d="M{cx},{cy - 15} L{cx + 15},{cy} '
+                           f'L{cx},{cy + 15} L{cx - 15},{cy} Z"/><text x="{cx}" y="{cy + 4}" class="gi">'
+                           f'{"✓" if state == "ok" else "✕" if state == "fail" else "·"}</text>'
+                           f'<text x="{cx}" y="{label_y}" class="gl">{label}</text></g>')
+            else:
+                icon = {"tool": "⚙", "agent": "✦", "end": "★"}[kind]
+                out.append(f'<g class="nd {kind} {state}"><title>{esc(tip)}</title><rect x="{x}" y="{cy - 17}" width="{w}" '
+                           f'height="34" rx="9"/><text x="{x + 12}" y="{cy + 4}" class="ni">{icon}</text>'
+                           f'<text x="{x + 26}" y="{cy + 4}" class="nl">{label}</text></g>')
+            x += w + gap
+        prev_end = (x - gap - widths[items[-1][1]] / 2, cy + 16)
+    h = top + len(LANES) * row_h - 18
+    return (f'<div class="pipe"><svg viewBox="0 0 {W} {h}" width="100%"><defs><marker id="tip" viewBox="0 0 10 10" refX="8" '
+            f'refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" '
+            f'fill="#94A3B8"/></marker></defs>{"".join(out)}</svg></div>')
+
+
+with ui.panel("The Flow", "hover any step for its timing and what the gate checked · a failed gate stops the run",
+              ui.chip("⚙ tool", "") + ui.chip("✦ agent", "brand") + ui.chip("◆ gate", "good")):
+    html(pipeline_svg())
+    if not run:
+        st.info("No `logs/flow_last_run.json` here (logs are not committed). Run `python -m src.flow` to record a run; "
+                "the agent outputs below come from the committed artifacts.")
 
 # --------------------------------------------------------------------------- agent cards
 ui.section("The agents", "input → output · what the gate checks · where the text came from")
@@ -103,7 +153,7 @@ for crew in ("Data Analyst", "Data Scientist", "In the app"):
         with col:
             html(f"""<div class="agent"><div class="top"><div class="av">{a['icon']}</div>
 <div><b>{a['name']}</b><small>{a['crew']}{' crew' if a['crew'] != 'In the app' else ''}</small></div></div>
-<div class="io"><div>in<br><code>{esc(a['input'])}</code></div><div>out<br><code>{esc(out)}</code></div></div>
+<div class="io"><div>in&nbsp; <code>{esc(a['input'])}</code></div><div>out <code>{esc(out)}</code></div></div>
 <div class="gate">{esc(a['checks'])}</div>
 <div class="chips">{gate_chip}{src_chip}{reused}</div></div>""")
 

@@ -53,52 +53,59 @@ def rate_bars(df: pd.DataFrame, sort=None, height=220, horizontal=False) -> alt.
 
 
 # --------------------------------------------------------------------------- when
-ui.section("When visitors buy", f"purchase rate by month · dashed line = overall {rate:.1%}")
-ui.chart(rate_bars(months, sort=ui.MONTH_ORDER, height=250))
-ui.note("Bars below the overall rate are faded. Hover a bar for sessions and buyers. January and April are not in the data.")
-
-c1, c2 = st.columns(2, gap="large")
+c1, c2 = st.columns([1.6, 1], gap="medium")
 with c1:
-    ui.section("Who buys", "by visitor type")
-    ui.chart(rate_bars(vt, sort=None, height=170, horizontal=True))
+    with ui.panel("When visitors buy", f"purchase rate by month · dashed line = overall {rate:.1%}"):
+        ui.chart(rate_bars(months, sort=ui.MONTH_ORDER, height=230))
+        vol = alt.Chart(months).mark_bar(color="#CBD5E1", cornerRadiusEnd=3, size=26).encode(
+            x=alt.X("group:N", sort=ui.MONTH_ORDER, title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("sessions:Q", title="Sessions", axis=alt.Axis(tickCount=3)),
+            tooltip=[alt.Tooltip("group:N", title="Month"), alt.Tooltip("sessions:Q", format=",", title="Sessions")])
+        ui.chart(vol, height=80)
+        ui.note("Top: purchase rate, faded below the overall rate. Bottom: how many sessions each month had. "
+                "January and April are not in the data.")
 with c2:
-    ui.section("Weekend and holidays", "")
-    wk = pd.DataFrame(stats["by_weekend"] + stats["by_special_day"])
-    ui.chart(rate_bars(wk, sort=None, height=170, horizontal=True))
-ui.note("New visitors convert more often than returning ones, and visits close to a holiday convert far less: "
-        "people browse for gifts early and buy later.")
+    with ui.panel("Who buys", "purchase rate by visitor type"):
+        ui.chart(rate_bars(vt, sort=None, height=130, horizontal=True))
+    with ui.panel("Weekend and holidays", "purchase rate"):
+        wk = pd.DataFrame(stats["by_weekend"] + stats["by_special_day"])
+        ui.chart(rate_bars(wk, sort=None, height=150, horizontal=True))
+        ui.note("Visits close to a holiday convert far less: people browse for gifts early and buy later.")
 
-c1, c2 = st.columns([1, 1], gap="large")
+c1, c2 = st.columns([1, 1], gap="medium")
 with c1:
-    ui.section("Traffic sources", "top 5 by volume")
-    ui.chart(rate_bars(pd.DataFrame(stats["top_traffic_sources"]), sort="-x", height=200, horizontal=True))
+    ui.chart_panel("Traffic sources", "top 5 by volume · purchase rate",
+                   rate_bars(pd.DataFrame(stats["top_traffic_sources"]), sort="-x", height=230, horizontal=True))
 with c2:
-    ui.section("Buyers vs non-buyers", "median per session")
-    unit = {"pages": lambda v: f"{v:.0f}", "min": lambda v: f"{v:.1f} min", "%": lambda v: f"{v:.1f}%"}
-    rows = ['<div class="vs h"><div>Signal</div><div>Buyer</div><div>Non-buyer</div><div style="text-align:right">Ratio</div></div>']
-    for r in stats["buyer_vs_non_buyer"]:
-        f = unit.get(r["unit"], str)
-        b, n = r["buyer_median"], r["non_buyer_median"]
-        ratio = "—" if n == 0 and b == 0 else ("∞" if n == 0 else f"{b / n:.1f}×")
-        rows.append(f'<div class="vs"><div class="nm">{esc(r["label"])}</div><div class="b">{f(b)}</div>'
-                    f'<div class="nb">{f(n)}</div><div class="x">{ratio}</div></div>')
-    html(f'<div class="card">{"".join(rows)}</div>')
+    with ui.panel("Buyers vs non-buyers", "median per session"):
+        unit = {"pages": lambda v: f"{v:.0f}", "min": lambda v: f"{v:.1f} min", "%": lambda v: f"{v:.1f}%"}
+        rows = ['<div class="vs h"><div>Signal</div><div>Buyer</div><div>Non-buyer</div>'
+                '<div style="text-align:right">Ratio</div></div>']
+        for r in stats["buyer_vs_non_buyer"]:
+            f = unit.get(r["unit"], str)
+            b, n = r["buyer_median"], r["non_buyer_median"]
+            ratio = "—" if n == 0 and b == 0 else ("∞" if n == 0 else f"{b / n:.1f}×")
+            rows.append(f'<div class="vs"><div class="nm">{esc(r["label"])}</div><div class="b">{f(b)}</div>'
+                        f'<div class="nb">{f(n)}</div><div class="x">{ratio}</div></div>')
+        html("".join(rows))
 
 # --------------------------------------------------------------------------- correlation
-ui.section("Which signals move with buying", "Pearson r with Revenue · PageValues shown but excluded from the main model")
 cor = pd.DataFrame(stats["correlation_with_revenue"])
 cor["kind"] = cor["leaky"].map({True: "Leaks the answer (excluded)", False: "Used by the main model"})
 cor["abs"] = cor["r"].abs()
-ui.chart(alt.Chart(cor).mark_bar(cornerRadiusEnd=4).encode(
-    y=alt.Y("feature:N", sort=cor.sort_values("abs", ascending=False)["feature"].tolist(), title=None,
-            axis=alt.Axis(labelOverlap=False)),
-    x=alt.X("r:Q", title="Correlation with a purchase"),
-    color=alt.Color("kind:N", scale=alt.Scale(domain=["Used by the main model", "Leaks the answer (excluded)"],
-                                              range=[ui.MAIN, ui.COMPARE])),
-    tooltip=[alt.Tooltip("feature:N", title="Feature"), alt.Tooltip("r:Q", format="+.3f"), alt.Tooltip("kind:N", title="")],
-), height=300)
-ui.note("PageValues is computed from the pages that led to a purchase, so it already contains the answer. "
-        "Negative bars (exit and bounce rates) mean higher values go with fewer purchases.")
+ui.chart_panel(
+    "Which signals move with buying", "Pearson r with Revenue · PageValues shown but excluded from the main model",
+    alt.Chart(cor).mark_bar(cornerRadiusEnd=4).encode(
+        y=alt.Y("feature:N", sort=cor.sort_values("abs", ascending=False)["feature"].tolist(), title=None,
+                axis=alt.Axis(labelOverlap=False)),
+        x=alt.X("r:Q", title="Correlation with a purchase"),
+        color=alt.Color("kind:N", scale=alt.Scale(domain=["Used by the main model", "Leaks the answer (excluded)"],
+                                                  range=[ui.MAIN, ui.COMPARE])),
+        tooltip=[alt.Tooltip("feature:N", title="Feature"), alt.Tooltip("r:Q", format="+.3f"),
+                 alt.Tooltip("kind:N", title="")]),
+    height=300,
+    note_text="PageValues is computed from the pages that led to a purchase, so it already contains the answer. "
+              "Negative bars (exit and bounce rates) mean higher values go with fewer purchases.")
 
 # --------------------------------------------------------------------------- agent findings
 ui.section("Findings", "written by the Insights Analyst agent · every number traced by the gate")

@@ -13,12 +13,12 @@ A multi-page **Streamlit app** reads the artifacts the Flow writes:
 
 | Page | What it shows |
 |---|---|
-| **Overview** | KPIs, the three segments (actual vs predicted purchase rate), the intervention plan by visitor type, model vs reality by month, and a campaign calculator (the uplifts are your own assumptions, because the data record no interventions) |
+| **Overview** | Command center with a global filter bar (visitor type, month, weekday/weekend): KPI tiles with sparklines, a Sankey of the whole decision (visit → segment → action → outcome), segment cards, cumulative gains, model vs reality by month, top opportunities, and a campaign calculator with a waterfall (the uplifts are your own assumptions, because the data record no interventions) |
 | **Visit simulation** | Replays one completed test visit: probability, score drivers, the fixed rule's decision, the intervention agent's message, and a what-if lab |
 | **Session explorer** | All scored test visits, filterable and exportable to CSV, with one click into the simulation |
 | **Customer insights** | EDA charts from `eda_stats.json` and the Insights Analyst agent's findings |
-| **Model performance** | PR and ROC curves (main vs PageValues comparison), score distribution with the thresholds, calibration, segments, permutation importance, model selection, model card |
-| **Agents & pipeline** | The last Flow run (`logs/flow_last_run.json`), every gate, and the outputs of all 7 agents |
+| **Model performance** | PR and ROC curves (main vs PageValues comparison), score distribution with the thresholds, lift by decile, segment × outcome matrix, calibration, permutation importance, model selection, model card |
+| **Agents & pipeline** | A diagram of the Flow (tools, agents and gates in crew lanes, coloured by the last run in `logs/flow_last_run.json`), every gate's checks, and the outputs of all 7 agents |
 | **Data & contract** | Data quality checks, cleaning actions, the split, and the searchable dataset contract |
 
 ## Dataset

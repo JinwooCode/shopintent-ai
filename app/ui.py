@@ -7,6 +7,7 @@ thresholds or the rules: it only reads the artifacts the Flow wrote.
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from html import escape
 from pathlib import Path
 
@@ -139,12 +140,8 @@ def esc(s) -> str:
 
 # --------------------------------------------------------------------------- components
 def page_header(eyebrow: str, title: str, subtitle: str) -> None:
-    html(f"""
-<div class="ph">
-<div class="ph-eyebrow">{eyebrow}</div>
-<h1>{title}</h1>
-<p>{subtitle}</p>
-</div>""")
+    """Every page's header: breadcrumb, title, subtitle and the status chips."""
+    topbar(eyebrow, title, subtitle, status_chips())
 
 
 def section(title: str, hint: str = "") -> None:
@@ -153,13 +150,16 @@ def section(title: str, hint: str = "") -> None:
 
 
 def kpis(items: list[dict]) -> None:
-    """items: dicts with label, value, and optional sub, tone (good | warn | bad | brand)."""
-    def cell(i: dict) -> str:
-        sub = f"<small>{i['sub']}</small>" if i.get("sub") else ""
-        return (f'<div class="kc {i.get("tone", "")}"><span>{i["label"]}</span>'
-                f'<b>{i["value"]}</b>{sub}</div>')
-    cells = "".join(cell(i) for i in items)
-    html(f'<div class="kg" style="--n:{len(items)}">{cells}</div>')
+    """items: dicts with label, value, and optional sub, tone (good | warn | bad | brand). Rendered as v2 tiles."""
+    tiles(items)
+
+
+def chart_panel(title: str, hint: str, c, height: int | None = None, note_text: str = "") -> None:
+    """A chart in its own card."""
+    with panel(title, hint):
+        chart(c, height)
+        if note_text:
+            note(note_text)
 
 
 def chip(text: str, kind: str = "") -> str:
@@ -192,6 +192,108 @@ def chart(c: alt.TopLevelMixin, height: int | None = None) -> None:
                            orient="top", direction="horizontal", symbolType="circle", title=None)
          .configure_title(color=INK, fontSize=13, anchor="start", fontWeight=700))
     st.altair_chart(c, width="stretch")
+
+
+# --------------------------------------------------------------------------- dashboard v2 components
+@contextmanager
+def panel(title: str, hint: str = "", right: str = ""):
+    """A white card with a title row; everything rendered inside the `with` lands in the card."""
+    box = st.container(border=True)
+    with box:
+        sub = f'<p>{hint}</p>' if hint else ""
+        html(f'<div class="pn-h"><div><h4>{title}</h4>{sub}</div><div class="pn-r">{right}</div></div>')
+        yield box
+
+
+def spark(values: list[float], color: str = MAIN, w: int = 96, h: int = 30) -> str:
+    """Tiny inline sparkline (SVG) for a KPI tile, with the last point marked."""
+    vals = [v for v in values if v == v]
+    if len(vals) < 2:
+        return ""
+    lo, hi = min(vals), max(vals)
+    rng = (hi - lo) or 1
+    pts = [(i / (len(vals) - 1) * (w - 6) + 3, h - 4 - (v - lo) / rng * (h - 8)) for i, v in enumerate(vals)]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    area = f"3,{h} " + line + f" {w - 3},{h}"
+    lx, ly = pts[-1]
+    return (f'<svg class="spk" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'<polygon points="{area}" fill="{color}" opacity=".10"/>'
+            f'<polyline points="{line}" fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
+            f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="3" fill="{color}" stroke="#fff" stroke-width="1.5"/></svg>')
+
+
+def tiles(items: list[dict]) -> None:
+    """KPI tiles v2. Each item: label, value, and optional sub, icon, delta (text), delta_tone
+    (up | down | flat), spark (list of numbers), tone (brand | good | warn | bad)."""
+    def cell(i: dict) -> str:
+        delta = (f'<span class="dl {i.get("delta_tone", "flat")}">{i["delta"]}</span>' if i.get("delta") else "")
+        sub = f'<small>{i["sub"]}</small>' if i.get("sub") else ""
+        sp = spark(i["spark"], i.get("spark_color", MAIN)) if i.get("spark") else ""
+        icon = f'<em>{i["icon"]}</em>' if i.get("icon") else ""
+        return (f'<div class="tl {i.get("tone", "")}"><div class="tl-top">{icon}<span>{i["label"]}</span></div>'
+                f'<div class="tl-mid"><b>{i["value"]}</b>{sp}</div><div class="tl-bot">{delta}{sub}</div></div>')
+    html(f'<div class="tg" style="--n:{len(items)}">{"".join(cell(i) for i in items)}</div>')
+
+
+def topbar(crumb: str, title: str, subtitle: str, right_html: str = "") -> None:
+    """Page header v2: breadcrumb, title, subtitle, and status chips on the right."""
+    html(f"""
+<div class="tb"><div class="tb-l"><div class="tb-c">{crumb}</div><h1>{title}</h1><p>{subtitle}</p></div>
+<div class="tb-r">{right_html}</div></div>""")
+
+
+def status_chips() -> str:
+    """Chips for the top bar: simulation mode, data date, pipeline state."""
+    run = flow_run()
+    out = [chip('<i class="live"></i>Simulation · completed visits', "dark")]
+    if run:
+        ok = run["status"] == "success"
+        out.append(chip(f'{"✓" if ok else "✕"} Pipeline {run["started_at"][:10]}', "good" if ok else "bad"))
+    return "".join(out)
+
+
+def sankey_svg(columns: list[list[tuple[str, str, float, str]]], links: list[tuple[str, str, float]],
+               width: int = 1000, height: int = 340, unit: str = "visits", headers: list[str] | None = None) -> str:
+    """A small Sankey diagram. columns: per column, nodes as (id, label, value, color), top to bottom.
+    links: (source id, target id, value). Link ribbons take the source node's color."""
+    pad, node_w, top_pad, bottom_pad = 14, 12, (30 if headers else 6), 6
+    ncol = len(columns)
+    xs = [round(i * (width - node_w - 150) / (ncol - 1)) + 4 for i in range(ncol)]
+    total = max(sum(n[2] for n in col) for col in columns)
+    max_nodes = max(len(col) for col in columns)
+    scale = (height - top_pad - bottom_pad - pad * (max_nodes - 1)) / total
+    pos = {}
+    for ci, col in enumerate(columns):
+        used = sum(n[2] for n in col) * scale + pad * (len(col) - 1)
+        y = top_pad + (height - top_pad - bottom_pad - used) / 2
+        for nid, label, val, color in col:
+            h = max(val * scale, 2)
+            pos[nid] = {"x": xs[ci], "y": y, "h": h, "c": color, "label": label, "v": val, "out": y, "in": y}
+            y += h + pad
+    paths = []
+    for s, t, v in sorted(links, key=lambda lk: (pos[lk[0]]["y"], pos[lk[1]]["y"])):
+        if v <= 0:
+            continue
+        a, b = pos[s], pos[t]
+        w = v * scale
+        x0, x1 = a["x"] + node_w, b["x"]
+        y0, y1 = a["out"] + w / 2, b["in"] + w / 2
+        a["out"] += w
+        b["in"] += w
+        mx = (x0 + x1) / 2
+        paths.append(f'<path d="M{x0},{y0:.1f} C{mx},{y0:.1f} {mx},{y1:.1f} {x1},{y1:.1f}" stroke="{a["c"]}" '
+                     f'stroke-width="{max(w, 1):.1f}" fill="none" opacity=".28" class="lk">'
+                     f'<title>{a["label"]} → {b["label"]}: {v:,.0f} {unit}</title></path>')
+    nodes = []
+    for p in pos.values():
+        ty = p["y"] + p["h"] / 2
+        nodes.append(f'<rect x="{p["x"]}" y="{p["y"]:.1f}" width="{node_w}" height="{p["h"]:.1f}" rx="3" fill="{p["c"]}">'
+                     f'<title>{p["label"]}: {p["v"]:,.0f} {unit}</title></rect>'
+                     f'<text x="{p["x"] + node_w + 8}" y="{ty - 2:.1f}" class="sk-l">{p["label"]}</text>'
+                     f'<text x="{p["x"] + node_w + 8}" y="{ty + 12:.1f}" class="sk-v">{p["v"]:,.0f}</text>')
+    heads = "".join(f'<text x="{x}" y="12" class="sk-h">{h.upper()}</text>' for x, h in zip(xs, headers or []))
+    return (f'<svg viewBox="0 0 {width} {height}" width="100%" class="sankey" role="img" '
+            f'aria-label="Flow of {unit} through the decision">{heads}{"".join(paths)}{"".join(nodes)}</svg>')
 
 
 # --------------------------------------------------------------------------- CSS
@@ -285,7 +387,7 @@ button[data-baseweb="tab"] p {font-weight: 600;}
 .agent .av {width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 1.15rem; background: #EEF0FF; flex: none;}
 .agent .top b {display: block; font-size: .98rem; color: #111827;}
 .agent .top small {color: #6B7280; font-size: .78rem;}
-.agent .io {display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .8rem 0 .6rem;}
+.agent .io {display: grid; grid-template-columns: 1fr; gap: .35rem; margin: .8rem 0 .6rem;}
 .agent .io div {background: #F8F9FC; border-radius: 10px; padding: .45rem .6rem; font-size: .76rem; color: #6B7280; min-width: 0;}
 .agent .io code {font-size: .72rem; color: #4338CA; background: none; padding: 0; overflow-wrap: anywhere; white-space: normal;}
 .agent .gate {font-size: .8rem; color: #374151; line-height: 1.5;}
@@ -407,7 +509,72 @@ button[data-baseweb="tab"] p {font-weight: 600;}
 .cta {display: inline-block; background: var(--a); color: #fff; font-weight: 700; border-radius: 10px;
       padding: .55rem 1.1rem; font-size: .92rem;}
 
+/* ---------- v2: cards, tiles, top bar ---------- */
+.stMainBlockContainer {max-width: 1320px;}
+div[data-testid="stVerticalBlockBorderWrapper"] {background: #fff; border: 1px solid #E6E8F0 !important; border-radius: 18px !important;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 10px 30px -18px rgba(16,24,40,.16); animation: rise .45s ease-out both;}
+.pn-h {display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin: .1rem 0 .2rem;}
+.pn-h h4 {font-size: .98rem; font-weight: 750; color: #111827; margin: 0; padding: 0; letter-spacing: -.01em;}
+.pn-h p {font-size: .8rem; color: #9CA3AF; margin: .15rem 0 0;}
+.pn-r {display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end;}
+.tb {display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin: 0 0 1.3rem; animation: rise .4s ease-out;}
+.tb-c {font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #5B4CF0;}
+.tb h1 {font-size: 2.05rem; font-weight: 800; letter-spacing: -.035em; margin: .2rem 0 .3rem; color: #0F172A; padding: 0;}
+.tb p {color: #64748B; font-size: .98rem; margin: 0; max-width: 780px; line-height: 1.55;}
+.tb-r {display: flex; gap: .45rem; flex-wrap: wrap; justify-content: flex-end; padding-bottom: .3rem;}
+.chip.dark {background: #111033; color: #E0E7FF;}
+.chip .live {display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34D399; box-shadow: 0 0 8px #34D399;}
+.tg {display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .85rem; margin-bottom: .4rem;}
+.tl {background: #fff; border: 1px solid #E6E8F0; border-radius: 18px; padding: 1rem 1.1rem .9rem; position: relative; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 10px 30px -18px rgba(16,24,40,.16); animation: rise .45s ease-out both;}
+.tl:after {content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: #E6E8F0;}
+.tl.brand:after {background: linear-gradient(90deg, #7C6CFF, #4338CA);} .tl.good:after {background: #059669;}
+.tl.warn:after {background: #D97706;} .tl.bad:after {background: #DC2626;}
+.tl-top {display: flex; align-items: center; gap: .5rem;}
+.tl-top em {font-style: normal; width: 26px; height: 26px; border-radius: 8px; background: #F1F0FF; display: grid; place-items: center; font-size: .85rem;}
+.tl-top span {font-size: .72rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: .07em;}
+.tl-mid {display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem; margin: .45rem 0 .25rem;}
+.tl-mid b {font-size: 1.85rem; font-weight: 800; color: #0F172A; letter-spacing: -.035em; line-height: 1.05; white-space: nowrap;}
+.tl-bot {display: flex; align-items: center; gap: .45rem; flex-wrap: wrap;}
+.tl-bot small {font-size: .76rem; color: #94A3B8;}
+.dl {font-size: .72rem; font-weight: 750; padding: .1rem .45rem; border-radius: 6px;}
+.dl.up {background: #DCFCE7; color: #15803D;} .dl.down {background: #FEE2E2; color: #B91C1C;} .dl.flat {background: #F1F5F9; color: #64748B;}
+.sankey .sk-l {font-size: 12.5px; font-weight: 650; fill: #1F2937; paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stroke-linejoin: round;}
+.sankey .sk-v {font-size: 11.5px; fill: #64748B; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stroke-linejoin: round;}
+.sankey .sk-h {font-size: 10.5px; font-weight: 700; fill: #94A3B8; letter-spacing: .1em;}
+.sankey .lk {transition: opacity .15s;} .sankey .lk:hover {opacity: .55;}
+.colhead {display: flex; justify-content: space-between; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: #94A3B8; padding: 0 150px 0 0; margin: .2rem 0 .3rem;}
+.callout {display: flex; gap: .8rem; align-items: flex-start; background: linear-gradient(135deg, #F5F3FF, #EEF2FF); border: 1px solid #E0E7FF;
+  border-radius: 14px; padding: .85rem 1rem; font-size: .9rem; color: #1E1B4B; line-height: 1.55;}
+.callout .ic {font-size: 1.2rem; line-height: 1.3;}
+.callout b {color: #3730A3;}
+.pipe svg text {font-family: Inter, system-ui, sans-serif;}
+.pipe .ln {font-size: 10.5px; font-weight: 800; fill: #94A3B8; letter-spacing: .08em;}
+.pipe .sep {stroke: #F1F5F9; stroke-width: 1;}
+.pipe .ar {stroke: #CBD5E1; stroke-width: 1.6; fill: none;}
+.pipe .nd rect {fill: #F8FAFC; stroke: #E2E8F0; stroke-width: 1.2;}
+.pipe .nd.agent rect {fill: #EEF0FF; stroke: #C7D2FE;}
+.pipe .nd.end rect {fill: #ECFDF5; stroke: #A7F3D0;}
+.pipe .nd.fail rect {fill: #FEF2F2; stroke: #FCA5A5;}
+.pipe .nd.na rect {fill: #fff; stroke-dasharray: 4 3;}
+.pipe .nl {font-size: 11.5px; font-weight: 650; fill: #1E293B;}
+.pipe .ni {font-size: 11px; fill: #6366F1;}
+.pipe .nd.tool .ni {fill: #64748B;} .pipe .nd.end .ni {fill: #059669;}
+.pipe .gt path {fill: #DCFCE7; stroke: #22C55E; stroke-width: 1.4;}
+.pipe .gt.fail path {fill: #FEE2E2; stroke: #EF4444;}
+.pipe .gt.na path {fill: #fff; stroke: #CBD5E1; stroke-dasharray: 3 2;}
+.pipe .gi {font-size: 12px; font-weight: 800; fill: #15803D; text-anchor: middle;}
+.pipe .gt.fail .gi {fill: #B91C1C;}
+.pipe .gl {font-size: 9.5px; fill: #64748B; text-anchor: middle; font-family: ui-monospace, monospace !important;}
+.pipe g {cursor: default;} .pipe g:hover rect, .pipe g:hover path {filter: brightness(.96);}
+[data-testid="stSidebarHeader"] {padding-bottom: .4rem;}
+[data-testid="stSidebarHeader"] img {height: 44px !important; max-width: 220px;}
+
 @media (max-width: 900px) {
+.tg {grid-template-columns: repeat(2, minmax(0, 1fr));}
+.tb {flex-direction: column; align-items: flex-start;}
+.colhead {padding-right: 0;}
 .kg {grid-template-columns: repeat(2, minmax(0, 1fr));}
 .vs {grid-template-columns: 1.2fr 1fr 1fr 60px;}
 }

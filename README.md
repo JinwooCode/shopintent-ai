@@ -13,6 +13,7 @@ A multi-page **Streamlit app** reads the artifacts the Flow writes:
 
 | Page | What it shows |
 |---|---|
+| **Home** | A product-style landing page: what ShopIntent AI does, a live preview of the dashboard (a real test visit and the message the intervention agent wrote for it), how it works, the pages, the guardrails, and the Flow |
 | **Overview** | Command center with a global filter bar (visitor type, month, weekday/weekend): KPI tiles with sparklines, a Sankey of the whole decision (visit → segment → action → outcome), segment cards, cumulative gains, model vs reality by month, top opportunities, and a campaign calculator with a waterfall (the uplifts are your own assumptions, because the data record no interventions) |
 | **Visit simulation** | Replays one completed test visit: probability, score drivers, the fixed rule's decision, the intervention agent's message, and a what-if lab |
 | **Session explorer** | All scored test visits, filterable and exportable to CSV, with one click into the simulation |

@@ -33,7 +33,8 @@ ui.inject_css()
 VIEWS = Path(__file__).resolve().parent / "views"
 nav = st.navigation({
     "Dashboard": [
-        st.Page(VIEWS / "overview.py", title="Overview", icon=":material/space_dashboard:", default=True),
+        st.Page(VIEWS / "landing.py", title="Home", icon=":material/home:", default=True),
+        st.Page(VIEWS / "overview.py", title="Overview", icon=":material/space_dashboard:", url_path="overview"),
         st.Page(VIEWS / "simulation.py", title="Visit simulation", icon=":material/play_circle:",
                 url_path="simulation"),
         st.Page(VIEWS / "sessions.py", title="Session explorer", icon=":material/table_rows:",

@@ -253,12 +253,14 @@ def status_chips() -> str:
 
 
 def sankey_svg(columns: list[list[tuple[str, str, float, str]]], links: list[tuple[str, str, float]],
-               width: int = 1000, height: int = 340, unit: str = "visits", headers: list[str] | None = None) -> str:
+               width: int = 1000, height: int = 340, unit: str = "visits", headers: list[str] | None = None,
+               labels: bool = True, pad: int = 14) -> str:
     """A small Sankey diagram. columns: per column, nodes as (id, label, value, color), top to bottom.
-    links: (source id, target id, value). Link ribbons take the source node's color."""
-    pad, node_w, top_pad, bottom_pad = 14, 12, (30 if headers else 6), 6
+    links: (source id, target id, value). Link ribbons take the source node's color.
+    labels=False draws a bare illustration (no names, no numbers)."""
+    node_w, top_pad, bottom_pad = 12, (30 if headers else 6), 6
     ncol = len(columns)
-    xs = [round(i * (width - node_w - 150) / (ncol - 1)) + 4 for i in range(ncol)]
+    xs = [round(i * (width - node_w - (150 if labels else 8)) / (ncol - 1)) + 4 for i in range(ncol)]
     total = max(sum(n[2] for n in col) for col in columns)
     max_nodes = max(len(col) for col in columns)
     scale = (height - top_pad - bottom_pad - pad * (max_nodes - 1)) / total
@@ -288,9 +290,10 @@ def sankey_svg(columns: list[list[tuple[str, str, float, str]]], links: list[tup
     for p in pos.values():
         ty = p["y"] + p["h"] / 2
         nodes.append(f'<rect x="{p["x"]}" y="{p["y"]:.1f}" width="{node_w}" height="{p["h"]:.1f}" rx="3" fill="{p["c"]}">'
-                     f'<title>{p["label"]}: {p["v"]:,.0f} {unit}</title></rect>'
-                     f'<text x="{p["x"] + node_w + 8}" y="{ty - 2:.1f}" class="sk-l">{p["label"]}</text>'
-                     f'<text x="{p["x"] + node_w + 8}" y="{ty + 12:.1f}" class="sk-v">{p["v"]:,.0f}</text>')
+                     f'<title>{p["label"]}: {p["v"]:,.0f} {unit}</title></rect>')
+        if labels:
+            nodes.append(f'<text x="{p["x"] + node_w + 8}" y="{ty - 2:.1f}" class="sk-l">{p["label"]}</text>'
+                         f'<text x="{p["x"] + node_w + 8}" y="{ty + 12:.1f}" class="sk-v">{p["v"]:,.0f}</text>')
     heads = "".join(f'<text x="{x}" y="12" class="sk-h">{h.upper()}</text>' for x, h in zip(xs, headers or []))
     return (f'<svg viewBox="0 0 {width} {height}" width="100%" class="sankey" role="img" '
             f'aria-label="Flow of {unit} through the decision">{heads}{"".join(paths)}{"".join(nodes)}</svg>')

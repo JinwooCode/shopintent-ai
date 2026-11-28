@@ -61,14 +61,58 @@ y = test["Revenue"].astype(int).to_numpy()
 roc_df, pr_df = curves(y, test["proba"].to_numpy(), test["proba_pv"].to_numpy())
 model_color = alt.Color("model:N", scale=alt.Scale(domain=[MAIN_NAME, COMP_NAME], range=[ui.MAIN, ui.COMPARE]))
 
-tab_curves, tab_cal, tab_imp, tab_sel, tab_card = st.tabs(
-    ["Ranking quality", "Calibration & segments", "Feature importance", "Model selection", "Model card"])
+tab_curves, tab_lift, tab_cal, tab_imp, tab_sel, tab_card = st.tabs(
+    ["Ranking quality", "Business lift", "Calibration & segments", "Feature importance", "Model selection", "Model card"])
+
+# --------------------------------------------------------------------------- business lift
+with tab_lift:
+    dec = test.assign(decile=pd.qcut(test["proba"].rank(method="first", ascending=False), 10, labels=False) + 1)
+    lift = dec.groupby("decile").agg(rate=("Revenue", "mean"), visits=("Revenue", "size"),
+                                     buyers=("Revenue", "sum"), p=("proba", "mean")).reset_index()
+    lift["lift"] = lift["rate"] / base
+    lift["label"] = lift["decile"].map(lambda d: f"Top {d * 10 - 9}–{d * 10}%")
+    top_lift = lift.loc[0, "lift"]
+    top2_share = lift.loc[:1, "buyers"].sum() / lift["buyers"].sum()
+    c1, c2 = st.columns([1.25, 1], gap="medium")
+    with c1:
+        with ui.panel("Lift by decile", "test visits ranked by predicted probability, in 10 equal groups"):
+            bars = alt.Chart(lift).mark_bar(cornerRadiusEnd=4, size=34).encode(
+                x=alt.X("decile:O", title="Decile (1 = highest scores)", axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("lift:Q", title="Lift vs random"),
+                color=alt.condition(alt.datum.lift >= 1, alt.value(ui.MAIN), alt.value("#CBD5E1")),
+                tooltip=[alt.Tooltip("label:N", title="Visits"), alt.Tooltip("rate:Q", format=".1%", title="Bought"),
+                         alt.Tooltip("lift:Q", format=".2f", title="Lift"), alt.Tooltip("buyers:Q", title="Buyers")])
+            txt = alt.Chart(lift).mark_text(dy=-8, fontSize=11, fontWeight=700, color=ui.INK).encode(
+                x="decile:O", y="lift:Q", text=alt.Text("lift:Q", format=".1f"))
+            one = alt.Chart(pd.DataFrame({"y": [1]})).mark_rule(color=ui.INK_2, strokeDash=[4, 3]).encode(y="y:Q")
+            ui.chart(bars + txt + one, height=280)
+            html(f"""<div class="callout"><div class="ic">📈</div><div>The top 10% of visits by score buy
+<b>{top_lift:.1f}×</b> as often as a random visit, and the top 20% hold <b>{top2_share:.0%}</b> of all buyers.
+Dashed line: no better than random.</div></div>""")
+    with c2:
+        with ui.panel("Segment × outcome", "test visits · what each segment actually did"):
+            mat = (test.assign(seg=test["segment"].map(lambda s: SEGMENTS[s]["label"]),
+                               out=np.where(test["Revenue"], "Bought", "Did not buy"))
+                   .groupby(["seg", "out"]).size().rename("visits").reset_index())
+            mat["share"] = mat["visits"] / mat.groupby("seg")["visits"].transform("sum")
+            seg_order = [SEGMENTS[s]["label"] for s in SEG_ORDER]
+            base_m = alt.Chart(mat).encode(
+                x=alt.X("out:N", title=None, sort=["Bought", "Did not buy"], axis=alt.Axis(orient="top", labelAngle=0)),
+                y=alt.Y("seg:N", title=None, sort=seg_order))
+            heat = base_m.mark_rect(cornerRadius=6, stroke="#fff", strokeWidth=3).encode(
+                color=alt.Color("share:Q", scale=alt.Scale(range=["#F1F0FF", "#4338CA"], domain=[0, 1]), legend=None),
+                tooltip=[alt.Tooltip("seg:N", title="Segment"), alt.Tooltip("out:N", title="Outcome"),
+                         alt.Tooltip("visits:Q", title="Visits"), alt.Tooltip("share:Q", format=".0%", title="Share of segment")])
+            lbl = base_m.mark_text(fontSize=13, fontWeight=700).encode(
+                text=alt.Text("visits:Q", format=","),
+                color=alt.condition(alt.datum.share > .5, alt.value("#fff"), alt.value(ui.INK)))
+            ui.chart(heat + lbl, height=240)
+            ui.note("Darker = larger share of the segment. Read across a row: a segment's visits split by what happened.")
 
 # --------------------------------------------------------------------------- curves
 with tab_curves:
-    c1, c2 = st.columns(2, gap="large")
-    with c1:
-        ui.section("Precision–recall", "how clean the flagged list is at each recall")
+    c1, c2 = st.columns(2, gap="medium")
+    with c1, ui.panel("Precision–recall", "how clean the flagged list is at each recall"):
         rand = alt.Chart(pd.DataFrame({"y": [base]})).mark_rule(color=ui.BASE, strokeDash=[4, 3]).encode(y="y:Q")
         pr = alt.Chart(pr_df).mark_line(strokeWidth=2, interpolate="step-after").encode(
             x=alt.X("recall:Q", title="Recall · share of buyers found", axis=alt.Axis(format=".0%")),
@@ -78,8 +122,7 @@ with tab_curves:
                                         alt.Tooltip("precision:Q", format=".0%")])
         ui.chart(pr + rand, height=300)
         ui.note(f"Dashed line: random guessing ({base:.1%}, the purchase rate). PR-AUC is the area under each curve.")
-    with c2:
-        ui.section("ROC", "true-positive rate against false-positive rate")
+    with c2, ui.panel("ROC", "true-positive rate against false-positive rate"):
         diag = alt.Chart(pd.DataFrame({"x": [0, 1], "y": [0, 1]})).mark_line(color=ui.BASE, strokeDash=[4, 3]).encode(x="x:Q", y="y:Q")
         roc = alt.Chart(roc_df).mark_line(strokeWidth=2).encode(
             x=alt.X("fpr:Q", title="False-positive rate", axis=alt.Axis(format=".0%")),
@@ -88,7 +131,6 @@ with tab_curves:
         ui.chart(roc + diag, height=300)
         ui.note(f"ROC-AUC {main['roc_auc']:.3f} for the main model, {comp['roc_auc']:.3f} with PageValues.")
 
-    ui.section("Score distribution", "test visits by predicted probability, split by what actually happened")
     hist = test.assign(outcome=np.where(test["Revenue"], "Bought", "Did not buy"))
     bars = alt.Chart(hist).mark_bar(cornerRadiusTopLeft=2, cornerRadiusTopRight=2, stroke="#fff", strokeWidth=1).encode(
         x=alt.X("proba:Q", bin=alt.Bin(step=0.025), title="Predicted purchase probability", axis=alt.Axis(format=".0%")),
@@ -100,15 +142,15 @@ with tab_curves:
     rl = alt.Chart(rules).mark_rule(color=ui.INK, strokeDash=[5, 3], strokeWidth=1.5).encode(x="x:Q")
     tx = alt.Chart(rules).mark_text(align="left", dx=5, dy=8, fontSize=11, fontWeight=600, color=ui.INK).encode(
         x="x:Q", y=alt.value(0), text="label:N")
-    ui.chart(bars + rl + tx, height=260)
-    ui.note("The fixed thresholds split the visits into the three segments. Most buyers sit in the hesitant band: "
-            "this is the group where an intervention can still change the outcome.")
+    ui.chart_panel("Score distribution", "test visits by predicted probability, split by what actually happened",
+                   bars + rl + tx, height=260,
+                   note_text="The fixed thresholds split the visits into the three segments. Many buyers sit in the "
+                             "hesitant band: the group where an intervention can still change the outcome.")
 
 # --------------------------------------------------------------------------- calibration + segments
 with tab_cal:
-    c1, c2 = st.columns([1, 1.1], gap="large")
-    with c1:
-        ui.section("Calibration", "test visits in 10 equal groups by score")
+    c1, c2 = st.columns([1, 1.1], gap="medium")
+    with c1, ui.panel("Calibration", "test visits in 10 equal groups by score"):
         cal = test.assign(bin=pd.qcut(test["proba"], 10, labels=False, duplicates="drop")).groupby("bin").agg(
             predicted=("proba", "mean"), actual=("Revenue", "mean"), visits=("Revenue", "size")).reset_index()
         top = float(max(cal["predicted"].max(), cal["actual"].max())) * 1.08
@@ -121,8 +163,7 @@ with tab_cal:
             **enc, tooltip=[alt.Tooltip("predicted:Q", format=".1%"), alt.Tooltip("actual:Q", format=".1%"), "visits:Q"])
         ui.chart(diag + line + pts, height=300)
         ui.note("On the dashed diagonal, a predicted 30% means 30 of 100 such visitors buy.")
-    with c2:
-        ui.section("Segments on validation and test", "the thresholds were checked on validation only")
+    with c2, ui.panel("Segments on validation and test", "the thresholds were checked on validation only"):
         rows = []
         for split in ("val", "test"):
             for r in ev[f"{split}_segments"]:
@@ -136,22 +177,21 @@ with tab_cal:
             "Mean predicted": st.column_config.NumberColumn(format="percent")})
         checks = "".join(f'<div class="ck"><i class="{"ok" if c["ok"] else "no"}">{"✓" if c["ok"] else "✕"}</i>'
                          f'{esc(c["check"])}</div>' for c in ev["threshold_checks"])
-        html(f'<div class="card" style="margin-top:.6rem">{checks}</div>')
+        html(checks)
 
-    ui.section("By visitor type", "test set")
     vt = pd.DataFrame(ev["test_by_visitor_type"])
     vt["visitor"] = vt["visitor_type"].map(ui.VISITOR)
-    st.dataframe(vt[["visitor", "sessions", "actual_purchase_rate", "mean_predicted", "share_hesitant"]],
-                 hide_index=True, width="stretch", column_config={
-                     "visitor": "Visitor", "sessions": "Visits",
-                     "actual_purchase_rate": st.column_config.NumberColumn("Actually bought", format="percent"),
-                     "mean_predicted": st.column_config.NumberColumn("Mean predicted", format="percent"),
-                     "share_hesitant": st.column_config.NumberColumn("Share hesitant", format="percent")})
+    with ui.panel("By visitor type", "test set"):
+        st.dataframe(vt[["visitor", "sessions", "actual_purchase_rate", "mean_predicted", "share_hesitant"]],
+                     hide_index=True, width="stretch", column_config={
+                         "visitor": "Visitor", "sessions": "Visits",
+                         "actual_purchase_rate": st.column_config.NumberColumn("Actually bought", format="percent"),
+                         "mean_predicted": st.column_config.NumberColumn("Mean predicted", format="percent"),
+                         "share_hesitant": st.column_config.NumberColumn("Share hesitant", format="percent")})
 
 # --------------------------------------------------------------------------- importance
 with tab_imp:
     if imp:
-        ui.section("Permutation importance", f"drop in validation PR-AUC when a feature is shuffled · {imp['n_repeats']} repeats")
         fi = pd.DataFrame(imp["features"])
         fi["kind_label"] = np.where(fi["engineered"], "Engineered feature", "Original feature")
         fi["lo"], fi["hi"] = fi["importance"] - fi["importance_std"], fi["importance"] + fi["importance_std"]
@@ -166,9 +206,11 @@ with tab_imp:
             tooltip=["feature:N", alt.Tooltip("importance:Q", format=".4f"), alt.Tooltip("importance_std:Q", format=".4f", title="± std"),
                      alt.Tooltip("direction:N", title="Effect"), alt.Tooltip("kind_label:N", title="")])
         err = alt.Chart(fi).mark_rule(color=ui.INK_2).encode(y=enc_y, x="lo:Q", x2="hi:Q")
-        ui.chart(bars + err, height=440)
-        ui.note("Thin lines show ± one standard deviation over the repeats. Bars near zero, or crossing it, add nothing "
-                "measurable on validation.")
+        ui.chart_panel("Permutation importance",
+                       f"drop in validation PR-AUC when a feature is shuffled · {imp['n_repeats']} repeats",
+                       bars + err, height=440,
+                       note_text="Thin lines show ± one standard deviation over the repeats. Bars near zero, or "
+                                 "crossing it, add nothing measurable on validation.")
     if feat_a:
         d = feat_a["draft"]
         ui.section("What the top features mean", "Feature Analyst agent")

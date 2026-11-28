@@ -53,10 +53,7 @@ nav = st.navigation({
     ],
 })
 
-with st.sidebar:
-    ui.html("""
-<div class="sb-brand"><div class="logo">🛒</div>
-<div><b>ShopIntent AI</b><small>Purchase intent · decision support</small></div></div>""")
+st.logo(str(Path(__file__).resolve().parent / "assets" / "logo.svg"), size="large")
 
 nav.run()
 

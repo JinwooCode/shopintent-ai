@@ -803,6 +803,9 @@ class ShopIntentFlow(Flow[ShopIntentState]):
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(self.state.model_dump_json(indent=2) + "\n", encoding="utf-8")
         log.info("[flow] Run summary saved to %s", out.relative_to(resolve(".")))
+        if self.state.status == "success":  # committed snapshot, so the deployed app can show the last good run
+            snap = resolve("artifacts") / "flow_last_run.json"
+            snap.write_text(self.state.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:

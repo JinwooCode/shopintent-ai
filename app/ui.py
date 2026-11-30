@@ -118,9 +118,15 @@ def require_artifacts() -> None:
 
 
 def flow_run() -> dict | None:
-    """Last Flow run summary (logs/ is not committed, so this is only there after a local run)."""
+    """Last Flow run summary. logs/ is not committed, so a deployed app falls back to the snapshot of the
+    last successful run in artifacts/ (marked with _snapshot=True)."""
     p = resolve(config()["paths"]["log_dir"]) / "flow_last_run.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    if p.exists():
+        return json.loads(p.read_text(encoding="utf-8"))
+    snap = resolve("artifacts") / "flow_last_run.json"
+    if snap.exists():
+        return {**json.loads(snap.read_text(encoding="utf-8")), "_snapshot": True}
+    return None
 
 
 # --------------------------------------------------------------------------- formatting

@@ -27,7 +27,9 @@ st.set_page_config(page_title="ShopIntent AI", page_icon="🛒", layout="wide",
                    initial_sidebar_state="expanded")
 
 from app import ui  # noqa: E402
+from app.llm_quota import load_secrets_into_env  # noqa: E402
 
+load_secrets_into_env()
 ui.inject_css()
 
 VIEWS = Path(__file__).resolve().parent / "views"

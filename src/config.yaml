@@ -47,6 +47,12 @@ interventions:
     New_Visitor: chat
     Other: none
 
+# Public app: caps on LLM calls to protect the API credit (cost only; the decision is unaffected).
+# After a cap the visitor sees the intervention agent's fallback template.
+app:
+  llm_per_session: 5
+  llm_per_day: 100
+
 # Intervention agent: runs only AFTER the rule above has decided coupon / chat.
 # It writes the wording; it never changes the decision, the discount or the coupon code.
 intervention_agent:

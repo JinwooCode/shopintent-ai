@@ -71,6 +71,14 @@ streamlit run app/streamlit_app.py  # the app at http://localhost:8501
 
 `python -m src.flow --plot` also opens an interactive diagram of the flow.
 
+### Public deployment (Streamlit Community Cloud)
+
+The trained models and all artifacts are committed, so the app runs straight from the repo without running the Flow.
+
+- Main file: `app/streamlit_app.py`. Python version: 3.12 (Advanced settings).
+- Secrets: `OPENAI_API_KEY = "sk-..."`. Use a key created only for the public app, so it can be revoked on its own. Without a key, the intervention agent shows its fallback template.
+- **Cost caps** (`app:` in `src/config.yaml`): 5 AI-written messages per browser session and 100 per day across all visitors. After a cap, the visitor sees the fallback template. The caps affect cost only; the model, the thresholds and the rule's decision are the same either way.
+
 ### The flow
 
 ```

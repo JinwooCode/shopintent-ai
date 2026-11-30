@@ -4,12 +4,13 @@ write the message. The what-if lab re-scores an edited copy of the visit."""
 from __future__ import annotations
 
 import math
+import os
 from html import escape
 
 import pandas as pd
 import streamlit as st
 
-from app import ui
+from app import llm_quota, ui
 from app.ui import ACTIONS, MONTHS, SEGMENTS, html, pct
 from src.agents.intervention_agent import ACTIONS as ACTIONS_AGENT
 from src.agents.intervention_agent import input_from_row, write_message
@@ -298,9 +299,15 @@ if result["intervention"] in ACTIONS_AGENT:
         c1.caption("The rule above already decided the action. The agent only writes the wording; the discount "
                    "and code come from config and are checked before anything is shown.")
         if c2.button("✍️  Write the message", key=f"btn_{i}", type="primary", width="stretch"):
+            refused = llm_quota.take_llm_call(cfg) if os.getenv("OPENAI_API_KEY") else None
             with st.spinner("The agent is writing..."):
-                st.session_state[agent_key] = write_message(input_from_row(i, s, proba, cfg), cfg)
+                st.session_state[agent_key] = write_message(input_from_row(i, s, proba, cfg), cfg,
+                                                            use_llm=refused is None)
+            st.session_state[f"{agent_key}_capped"] = refused
+        if os.getenv("OPENAI_API_KEY"):
+            c2.caption(f"{llm_quota.remaining(cfg)} AI-written messages left in this session")
         m = st.session_state.get(agent_key)
+        capped = st.session_state.get(f"{agent_key}_capped")
         if m is not None:
             accent = "#B45309" if m.intervention == "coupon" else "#4338CA"
             code = (f'<div class="code">{m.coupon_code}<small>{m.discount_pct}% off · valid {m.valid_hours} h</small></div>'
@@ -316,7 +323,10 @@ if result["intervention"] in ACTIONS_AGENT:
 <span class="cta">{escape(m.cta)}</span>
 </div>
 """)
-            if m.problems:
+            if capped:
+                st.caption(f"Fallback template shown because {capped}. This public demo caps AI calls to "
+                           "protect the API credit; the rule's decision is the same either way.")
+            elif m.problems:
                 st.caption("Why the fallback was used: " + "; ".join(p[:140] for p in m.problems))
 
 # --------------------------------------------------------------------------- step 6: what-if lab

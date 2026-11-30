@@ -55,7 +55,8 @@ n_llm = sum(source_of(a) == "agent" for a in AGENTS)
 gates = [s for s in steps.values() if s["name"].endswith("_gate")]
 ui.kpis([
     {"label": "Last run", "value": run["status"].capitalize() if run else "—",
-     "sub": run["started_at"].replace("T", " ")[:16] + " UTC" if run else "no local run found in logs/",
+     "sub": (run["started_at"].replace("T", " ")[:16] + " UTC"
+             + (" · recorded run" if run.get("_snapshot") else "")) if run else "no run found",
      "tone": ("good" if run and run["status"] == "success" else "bad") if run else ""},
     {"label": "Steps", "value": f"{sum(s['ok'] for s in steps.values())}/{len(steps)}" if run else "—",
      "sub": f"{sum(s['seconds'] for s in steps.values()):.1f} s in total" if run else ""},
@@ -129,8 +130,11 @@ with ui.panel("The Flow", "hover any step for its timing and what the gate check
               ui.chip("⚙ tool", "") + ui.chip("✦ agent", "brand") + ui.chip("◆ gate", "good")):
     html(pipeline_svg())
     if not run:
-        st.info("No `logs/flow_last_run.json` here (logs are not committed). Run `python -m src.flow` to record a run; "
+        st.info("No Flow run recorded yet. Run `python -m src.flow` to record one; "
                 "the agent outputs below come from the committed artifacts.")
+    elif run.get("_snapshot"):
+        st.caption("Showing the last successful Flow run, recorded when the artifacts below were produced "
+                   "(`artifacts/flow_last_run.json`). Run `python -m src.flow` locally for a fresh run.")
 
 # --------------------------------------------------------------------------- agent cards
 ui.section("The agents", "input → output · what the gate checks · where the text came from")

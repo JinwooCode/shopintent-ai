@@ -1,0 +1,205 @@
+{
+  "started_at": "2026-11-26T20:46:24+00:00",
+  "status": "success",
+  "failed_step": null,
+  "steps": [
+    {
+      "name": "analyst_stage",
+      "ok": true,
+      "seconds": 0.1,
+      "details": [
+        "exit code 0"
+      ]
+    },
+    {
+      "name": "validator_stage",
+      "ok": true,
+      "seconds": 0.01,
+      "details": [
+        "data_quality.md: source=agent, verdict=ready (reused, no LLM call)"
+      ]
+    },
+    {
+      "name": "validator_gate",
+      "ok": true,
+      "seconds": 0.0,
+      "details": [
+        "data_quality.md (agent): verdict matches the tools, one explanation per cleaning action, every number traced",
+        "Gate rejects a verdict that contradicts the tools",
+        "Fallback report passes the gate"
+      ]
+    },
+    {
+      "name": "contract_stage",
+      "ok": true,
+      "seconds": 0.01,
+      "details": [
+        "column docs: source=agent (reused, no LLM call)"
+      ]
+    },
+    {
+      "name": "contract_gate",
+      "ok": true,
+      "seconds": 0.01,
+      "details": [
+        "Machine-checked part of the contract unchanged by the agent",
+        "Clean data still matches the documented contract",
+        "Every one of the 18 columns documented (agent)",
+        "Gate rejects docs with a missing column",
+        "Fallback docs pass the gate"
+      ]
+    },
+    {
+      "name": "insights_stage",
+      "ok": true,
+      "seconds": 0.45,
+      "details": [
+        "eda_report.html and eda_stats.json written",
+        "insights: source=agent (reused, no LLM call)"
+      ]
+    },
+    {
+      "name": "insights_gate",
+      "ok": true,
+      "seconds": 0.01,
+      "details": [
+        "insights.md (agent): 6 insights, every number traced to the EDA facts",
+        "PageValues is not in the agent's facts",
+        "Gate rejects an invented number",
+        "Fallback insights pass the gate"
+      ]
+    },
+    {
+      "name": "handoff_gate",
+      "ok": true,
+      "seconds": 0.02,
+      "details": [
+        "All 18 contract columns present, no extra columns",
+        "All 17 required features present",
+        "No missing values",
+        "Numeric ranges within contract bounds",
+        "Categorical values within allowed_values",
+        "All required model features exist"
+      ]
+    },
+    {
+      "name": "scientist_stage",
+      "ok": true,
+      "seconds": 1.9,
+      "details": [
+        "exit code 0"
+      ]
+    },
+    {
+      "name": "feature_stage",
+      "ok": true,
+      "seconds": 1.69,
+      "details": [
+        "feature_importance.json written",
+        "features.md: source=agent, top 3 ['ExitRates', 'Month', 'VisitorType'] (reused, no LLM call)"
+      ]
+    },
+    {
+      "name": "feature_gate",
+      "ok": true,
+      "seconds": 1.64,
+      "details": [
+        "Feature importance is reproducible (recomputed, identical)",
+        "features.md (agent): top 5 and engineered verdicts match the code, directions agree, every number traced",
+        "Gate rejects a wrong feature ranking",
+        "Fallback feature analysis passes the gate"
+      ]
+    },
+    {
+      "name": "evaluator_stage",
+      "ok": true,
+      "seconds": 0.01,
+      "details": [
+        "evaluation_interpretation.md: source=agent, recommendation=keep_main_model (reused, no LLM call)"
+      ]
+    },
+    {
+      "name": "evaluator_gate",
+      "ok": true,
+      "seconds": 0.0,
+      "details": [
+        "evaluation_interpretation.md (agent): recommendation and algorithm match the code, every number traced",
+        "Gate rejects an overruled recommendation and a claim that thresholds were tuned",
+        "Fallback interpretation passes the gate"
+      ]
+    },
+    {
+      "name": "model_card_stage",
+      "ok": true,
+      "seconds": 0.01,
+      "details": [
+        "model_card.md: source=agent (reused, no LLM call)"
+      ]
+    },
+    {
+      "name": "model_card_gate",
+      "ok": true,
+      "seconds": 0.01,
+      "details": [
+        "model_card.md (agent): all brief sections present (purpose, training data, metrics, limitations, ethics), main PR-AUC 0.369 quoted, every number traced",
+        "Gate rejects a card that reports the PageValues model's score as the main score",
+        "Fallback model card passes the gate"
+      ]
+    },
+    {
+      "name": "app_gate",
+      "ok": true,
+      "seconds": 0.05,
+      "details": [
+        "Main model excludes PageValues",
+        "model.pkl loads and scores 50 test sessions (segments: {'unlikely': 43, 'hesitant': 6, 'buyer': 1})"
+      ]
+    },
+    {
+      "name": "intervention_stage",
+      "ok": true,
+      "seconds": 5.18,
+      "details": [
+        "coupon: source=agent",
+        "chat: source=agent"
+      ]
+    },
+    {
+      "name": "intervention_gate",
+      "ok": true,
+      "seconds": 0.0,
+      "details": [
+        "coupon message (agent) passes the output gate",
+        "chat message (agent) passes the output gate",
+        "Agent refuses buyer visits",
+        "Agent refuses unlikely visits",
+        "Agent refuses input that contradicts the rule",
+        "Gate rejects a wrong discount and a discount inside a chat",
+        "Fallback templates pass the gate"
+      ]
+    }
+  ],
+  "test_metrics": {
+    "main": {
+      "roc_auc": 0.7776,
+      "pr_auc": 0.3686,
+      "brier": 0.1138,
+      "precision@0.5": 0.493,
+      "recall@0.5": 0.1224,
+      "f1@0.5": 0.1961
+    },
+    "comparison": {
+      "roc_auc": 0.9348,
+      "pr_auc": 0.7533,
+      "brier": 0.0694,
+      "precision@0.5": 0.7191,
+      "recall@0.5": 0.5909,
+      "f1@0.5": 0.6488
+    }
+  },
+  "agent_sources": {
+    "coupon": "agent",
+    "chat": "agent"
+  },
+  "id": "b9dedccd-4dbd-4bf5-8a75-50b520129d62"
+}

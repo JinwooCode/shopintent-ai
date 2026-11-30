@@ -16,6 +16,11 @@ ev = ui.read_json("scientist_dir", "evaluation.json") or {}
 stats = ui.read_json("analyst_dir", "eda_stats.json") or {}
 samples = ui.read_json("agents_dir", "intervention_samples.json") or []
 run = ui.flow_run()
+try:  # the address the visitor actually used: the public domain when deployed, localhost when run locally
+    from urllib.parse import urlparse
+    app_host = urlparse(st.context.url).netloc or "localhost:8501"
+except Exception:
+    app_host = "localhost:8501"
 main_m = ev.get("test_metrics", {}).get("main", {})
 comp_m = ev.get("test_metrics", {}).get("comparison", {})
 base = ev.get("baseline_purchase_rate", float(test["Revenue"].mean()))
@@ -299,7 +304,7 @@ write the coupon or chat invite, after a fixed rule has decided.</p>
 <div class="trust"><span>{sessions:,} real shopping sessions</span><span>No outcome leakage</span><span>Every agent output gated</span></div>
 
 <div class="shot">
-<div class="frame"><div class="bar3"><i></i><i></i><i></i><span>localhost:8501/overview</span></div>
+<div class="frame"><div class="bar3"><i></i><i></i><i></i><span>{esc(app_host)}/overview</span></div>
 <div class="app"><div class="sb"><b><i></i>ShopIntent AI</b><small>DASHBOARD</small><span class="on">▦ Overview</span>
 <span>▶ Visit simulation</span><span>☰ Session explorer</span><small>ANALYSIS</small><span>↗ Customer insights</span>
 <span>◔ Model performance</span><small>PIPELINE</small><span>✦ Agents &amp; pipeline</span><span>☑ Data &amp; contract</span></div>

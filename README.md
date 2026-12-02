@@ -22,6 +22,7 @@ A multi-page **Streamlit app** reads the artifacts the Flow writes:
 | **Model performance** | PR and ROC curves (main vs PageValues comparison), score distribution with the thresholds, lift by decile, segment × outcome matrix, calibration, permutation importance, model selection, model card |
 | **Agents & pipeline** | A diagram of the Flow (tools, agents and gates in crew lanes, coloured by the last run in `logs/flow_last_run.json`), every gate's checks, and the outputs of all 7 agents |
 | **Data & contract** | Data quality checks, cleaning actions, the split, and the searchable dataset contract |
+| **Settings** | Every rule the app runs on, read-only from `config.yaml`: the thresholds and how they were validated, the intervention matrix (computed by the pipeline's own function), the model, the agent's limits and fallback templates, usage caps, and who may change what. Policy settings are marked 🔒 |
 
 ## Dataset
 

@@ -749,6 +749,8 @@ RTL_CSS = """
 .stMainBlockContainer, [data-testid="stSidebarUserContent"], [data-testid="stSidebarNav"], .lp {direction: rtl;}
 .stApp [data-testid="stVegaLiteChart"], .stApp .vega-embed, [data-testid="stDataFrame"], .stApp svg,
 .sf-bar, .cfg-scale, .cfg-ticks, .track, .scale, .journey, .meter, .lbar .tr, [data-testid="stSlider"] {direction: ltr;}
+/* the toggle's knob slides with a left-to-right transform: keep the switch itself left to right */
+[data-testid="stCheckbox"] label > div:first-of-type {direction: ltr;}
 .tl-mid b, .cfg-v, .wi b, .score, .numbers b, .f-score b, .sf-p, .stat b {direction: ltr; unicode-bidi: isolate;}
 .agent-text, .md-out, .ins p, .ins h4, .ins .do, .msg h4, .msg p, .f-msg h4, .f-msg p {unicode-bidi: plaintext;}
 .tl-mid {flex-direction: row;}

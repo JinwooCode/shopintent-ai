@@ -3,6 +3,7 @@
 A multi-page Streamlit app over the artifacts the CrewAI Flow writes:
   Overview            KPIs, segments, the intervention plan and a campaign calculator
   Visit simulation    replay one completed test visit: score, drivers, decision, agent message, what-if
+  Store floor         all test visits replayed one after another, the rule deciding on each, no LLM calls
   Session explorer    every scored test visit, filterable, exportable, one click into the simulation
   Customer insights   EDA of the dataset + the Insights Analyst agent's findings
   Model performance   curves, calibration, segments, feature importance, model card
@@ -39,6 +40,7 @@ nav = st.navigation({
         st.Page(VIEWS / "overview.py", title="Overview", icon=":material/space_dashboard:", url_path="overview"),
         st.Page(VIEWS / "simulation.py", title="Visit simulation", icon=":material/play_circle:",
                 url_path="simulation"),
+        st.Page(VIEWS / "floor.py", title="Store floor", icon=":material/storefront:", url_path="floor"),
         st.Page(VIEWS / "sessions.py", title="Session explorer", icon=":material/table_rows:",
                 url_path="sessions"),
     ],

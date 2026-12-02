@@ -9,6 +9,7 @@ A multi-page Streamlit app over the artifacts the CrewAI Flow writes:
   Model performance   curves, calibration, segments, feature importance, model card
   Agents & pipeline   the Flow's last run, every gate, and all seven agents' outputs
   Data & contract     data quality checks and the documented dataset contract
+  Settings            every rule from config.yaml, read-only, with what is locked by policy
 
 Run from the project root:
     streamlit run app/streamlit_app.py
@@ -55,6 +56,7 @@ nav = st.navigation({
                 url_path="agents"),
         st.Page(VIEWS / "data.py", title="Data & contract", icon=":material/fact_check:",
                 url_path="data"),
+        st.Page(VIEWS / "settings.py", title="Settings", icon=":material/lock:", url_path="settings"),
     ],
 })
 

@@ -19,6 +19,7 @@ A multi-page **Streamlit app** reads the artifacts the Flow writes:
 | **Store floor** | All test visits walk into the store one after another (month by month, three traffic speeds). Each one is scored and the fixed rule decides on the spot: a live feed, a floor map that fills up, running counters, and how the visits really ended. Simulation only, no LLM calls |
 | **Session explorer** | All scored test visits, filterable and exportable to CSV, with one click into the simulation |
 | **Customer insights** | EDA charts from `eda_stats.json` and the Insights Analyst agent's findings |
+| **Cohort compare** | Two audiences of test visits side by side (built from filters or presets such as new vs returning): key differences written by code, a significance test on the purchase-rate gap, a side-by-side table, probability distributions with the thresholds, the rule's decision mix, and a behavior profile. Exportable to CSV |
 | **Model performance** | PR and ROC curves (main vs PageValues comparison), score distribution with the thresholds, lift by decile, segment × outcome matrix, calibration, permutation importance, model selection, model card |
 | **Agents & pipeline** | A diagram of the Flow (tools, agents and gates in crew lanes, coloured by the last run in `logs/flow_last_run.json`), every gate's checks, and the outputs of all 7 agents |
 | **Data & contract** | Data quality checks, cleaning actions, the split, and the searchable dataset contract |

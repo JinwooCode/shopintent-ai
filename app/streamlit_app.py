@@ -6,6 +6,7 @@ A multi-page Streamlit app over the artifacts the CrewAI Flow writes:
   Store floor         all test visits replayed one after another, the rule deciding on each, no LLM calls
   Session explorer    every scored test visit, filterable, exportable, one click into the simulation
   Customer insights   EDA of the dataset + the Insights Analyst agent's findings
+  Cohort compare      two audiences side by side: behavior, predictions, the rule's decisions, outcomes
   Model performance   curves, calibration, segments, feature importance, model card
   Agents & pipeline   the Flow's last run, every gate, and all seven agents' outputs
   Data & contract     data quality checks and the documented dataset contract
@@ -48,6 +49,8 @@ nav = st.navigation({
     "Analysis": [
         st.Page(VIEWS / "insights.py", title="Customer insights", icon=":material/insights:",
                 url_path="insights"),
+        st.Page(VIEWS / "compare.py", title="Cohort compare", icon=":material/compare_arrows:",
+                url_path="compare"),
         st.Page(VIEWS / "model.py", title="Model performance", icon=":material/monitoring:",
                 url_path="model"),
     ],

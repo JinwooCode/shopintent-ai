@@ -10,6 +10,7 @@ import numpy as np
 import streamlit as st
 
 from app import ui
+from app.i18n import t
 from app.ui import ACTION_COLOR, ACTION_LABEL, SEGMENTS, html
 
 ui.require_artifacts()
@@ -21,9 +22,9 @@ N = len(test)
 # Traffic level -> (seconds between ticks, visitors per tick)
 SPEEDS = {"Calm": (1.2, 1), "Busy": (0.8, 4), "Black Friday": (0.5, 15)}
 ICON = {"coupon": "🎟️", "chat": "💬", "none": "✋"}
-# Floor map colors: what happened to each visitor
+# Floor map colors: what happened to each visitor ("empty" follows the theme)
 MAP_COLOR = {"coupon": ACTION_COLOR["coupon"], "chat": ACTION_COLOR["chat"],
-             "buyer": "#6EE7B7", "hesitant": "#FCD34D", "unlikely": "#94A3B8", "empty": "#E6EAF2"}
+             "buyer": "#6EE7B7", "hesitant": "#FCD34D", "unlikely": "#94A3B8", "empty": "var(--line)"}
 FEED_ROWS = 9
 # "No action" says why: the rule leaves buyers and browsers alone for different reasons
 NONE_LABEL = {"buyer": "Let them buy", "unlikely": "Just browsing", "hesitant": "No action"}
@@ -62,66 +63,69 @@ def _reset():
 
 
 # --------------------------------------------------------------------------- header + controls
-ui.page_header("Dashboard · simulation at scale", "Store floor",
-               f"Open the store and watch the {N:,} held-out test visits walk in, month by month. Each one is scored "
-               "by the model and the fixed rule decides on the spot: a coupon, a chat, or nothing. "
-               "These are completed visits replayed, not live traffic, and no AI agent is called here.")
+ui.page_header(t("Dashboard · simulation at scale"), t("Store floor"),
+               t("Open the store and watch the {n} held-out test visits walk in, month by month. Each one is scored "
+                 "by the model and the fixed rule decides on the spot: a coupon, a chat, or nothing. "
+                 "These are completed visits replayed, not live traffic, and no AI agent is called here.",
+                 n=f"{N:,}"))
 
 with st.container(border=True):
     c1, c2, c3, c4, c5 = st.columns([1.25, 2.1, .9, 1.25, .9], vertical_alignment="bottom")
     playing = ss.sf_play and ss.sf_pos < N
     label = "Pause" if playing else ("Open the store" if ss.sf_pos == 0 else
                                      "Reopen the store" if ss.sf_pos >= N else "Resume")
-    c1.button(label, on_click=_toggle, type="primary", width="stretch",
+    c1.button(t(label), on_click=_toggle, type="primary", width="stretch",
               icon=":material/pause:" if playing else ":material/storefront:")
-    speed = c2.segmented_control("Traffic", list(SPEEDS), default="Busy", required=True, key="sf_speed",
-                                 width="stretch") or "Busy"
-    c3.button("Next visitor", on_click=_step, width="stretch", disabled=ss.sf_pos >= N,
+    speed = c2.segmented_control(t("Traffic"), list(SPEEDS), default="Busy", required=True, key="sf_speed",
+                                 format_func=t, width="stretch") or "Busy"
+    c3.button(t("Next visitor"), on_click=_step, width="stretch", disabled=ss.sf_pos >= N,
               icon=":material/skip_next:")
-    c4.button("Skip to closing time", on_click=_skip, width="stretch", disabled=ss.sf_pos >= N,
+    c4.button(t("Skip to closing time"), on_click=_skip, width="stretch", disabled=ss.sf_pos >= N,
               icon=":material/fast_forward:")
-    c5.button("Reset", on_click=_reset, width="stretch", icon=":material/restart_alt:")
+    c5.button(t("Reset"), on_click=_reset, width="stretch", icon=":material/restart_alt:")
 
 html("""<style>
 .sf-feed{display:flex;flex-direction:column;gap:6px}
 .sf-row{display:grid;grid-template-columns:150px 1fr 46px 118px;align-items:center;gap:12px;padding:8px 10px;
-  border:1px solid #EEF0F6;border-radius:10px;background:#fff}
-.sf-row.new{animation:sfIn .45s ease-out;border-color:#C7D2FE;box-shadow:0 2px 10px rgba(91,76,240,.10)}
+  border:1px solid var(--line-2);border-radius:10px;background:var(--card)}
+.sf-row.new{animation:sfIn .45s ease-out;border-color:var(--brand-line);box-shadow:0 2px 10px rgba(91,76,240,.10)}
 @keyframes sfIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
-.sf-id b{display:block;font-size:13px;color:#111827}.sf-id small{font-size:11px;color:#6B7280}
-.sf-bar{position:relative;height:8px;border-radius:99px;background:#F1F5F9}
+.sf-id b{display:block;font-size:13px;color:var(--ink)}.sf-id small{font-size:11px;color:var(--muted)}
+.sf-bar{position:relative;height:8px;border-radius:99px;background:var(--soft)}
 .sf-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
 .sf-bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#94A3B8;text-decoration:none}
-.sf-p{font-weight:700;font-size:13px;text-align:right;color:#111827}
+.sf-p{font-weight:700;font-size:13px;text-align:right;color:var(--ink)}
 .sf-act{font-size:12px;font-weight:600;padding:4px 8px;border-radius:99px;text-align:center;
-  color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
-.sf-empty{padding:28px 10px;text-align:center;color:#6B7280;font-size:13px;border:1px dashed #E5E7EB;border-radius:10px}
-.sf-leg{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:#6B7280;margin-top:8px}
+  color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card))}
+.sf-empty{padding:28px 10px;text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:10px}
+.sf-leg{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--muted);margin-top:8px}
 .sf-leg span{display:inline-flex;align-items:center;gap:6px}.sf-leg i{width:10px;height:10px;border-radius:3px}
 .sf-out{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.sf-out div{border:1px solid #EEF0F6;border-radius:10px;padding:10px 12px;border-top:3px solid var(--c)}
-.sf-out small{display:block;font-size:11px;color:#6B7280;text-transform:uppercase;letter-spacing:.04em}
-.sf-out b{font-size:20px;color:#111827}.sf-out span{display:block;font-size:12px;color:#6B7280}
+.sf-out div{border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;border-top:3px solid var(--c)}
+.sf-out small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.sf-out b{font-size:20px;color:var(--ink)}.sf-out span{display:block;font-size:12px;color:var(--muted)}
 </style>""")
 
 
 def feed_html(seen) -> str:
     if seen.empty:
-        return '<div class="sf-empty">The store is empty. Press <b>Open the store</b> to let the visitors in.</div>'
+        return ('<div class="sf-empty">' + t("The store is empty. Press <b>Open the store</b> to let the visitors in.")
+                + "</div>")
     rows = []
     for k, (visit, r) in enumerate(seen.iloc[::-1].head(FEED_ROWS).iterrows()):
         seg = SEGMENTS[r["segment"]]
         act = r["action"]
         color = ACTION_COLOR[act] if act != "none" else seg["color"]  # no action: colored by why (segment)
+        weekend = " · " + t("weekend") if bool(r["Weekend"]) else ""
         rows.append(
             f'<div class="sf-row{" new" if k == 0 else ""}">'
-            f'<div class="sf-id"><b>Visit #{visit}</b><small>{ui.VISITOR[r["VisitorType"]]} · {ui.MONTHS[r["Month"]]}'
-            f'{" · weekend" if bool(r["Weekend"]) else ""}</small></div>'
+            f'<div class="sf-id"><b>{t("Visit #{n}", n=visit)}</b><small>{ui.VISITOR[r["VisitorType"]]} · '
+            f'{ui.MONTHS[r["Month"]]}{weekend}</small></div>'
             f'<div class="sf-bar" title="{seg["label"]}"><i style="width:{r["proba"]:.1%};background:{seg["color"]}"></i>'
             f'<u style="left:{th["unlikely_below"]:.0%}"></u><u style="left:{th["buyer_from"]:.0%}"></u></div>'
             f'<div class="sf-p">{ui.pct(r["proba"])}</div>'
             f'<span class="sf-act" style="--c:{color}" title="{seg["label"]}">{ICON[act]} '
-            f'{ACTION_LABEL[act] if act != "none" else NONE_LABEL[r["segment"]]}</span></div>')
+            f'{ACTION_LABEL[act] if act != "none" else t(NONE_LABEL[r["segment"]])}</span></div>')
     return f'<div class="sf-feed">{"".join(rows)}</div>'
 
 
@@ -137,19 +141,19 @@ def map_svg(order: list[int], pos: int) -> str:
         else:
             color = MAP_COLOR["empty"]
         x, y = (k % cols) * (cell + gap), (k // cols) * (cell + gap)
-        rects.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="2" fill="{color}"/>')
+        rects.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="2" style="fill:{color}"/>')
     w, h = cols * (cell + gap) - gap, rows * (cell + gap) - gap
-    return (f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" aria-label="Floor map: {pos} of {N} visitors">'
-            f'{"".join(rects)}</svg>')
+    label = t("Floor map: {pos} of {n} visitors", pos=pos, n=N)
+    return f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" aria-label="{label}">{"".join(rects)}</svg>'
 
 
 LEGEND = ('<div class="sf-leg">'
-          f'<span><i style="background:{MAP_COLOR["coupon"]}"></i>Coupon (hesitant, returning)</span>'
-          f'<span><i style="background:{MAP_COLOR["chat"]}"></i>Chat (hesitant, new)</span>'
-          f'<span><i style="background:{MAP_COLOR["buyer"]}"></i>Likely buyer · left alone</span>'
-          f'<span><i style="background:{MAP_COLOR["hesitant"]}"></i>Hesitant, visitor type "Other" · left alone</span>'
-          f'<span><i style="background:{MAP_COLOR["unlikely"]}"></i>Unlikely · left alone</span>'
-          f'<span><i style="background:{MAP_COLOR["empty"]};border:1px solid #E5E7EB"></i>Not arrived yet</span></div>')
+          f'<span><i style="background:{MAP_COLOR["coupon"]}"></i>{t("Coupon (hesitant, returning)")}</span>'
+          f'<span><i style="background:{MAP_COLOR["chat"]}"></i>{t("Chat (hesitant, new)")}</span>'
+          f'<span><i style="background:{MAP_COLOR["buyer"]}"></i>{t("Likely buyer · left alone")}</span>'
+          f'<span><i style="background:{MAP_COLOR["hesitant"]}"></i>{t("Hesitant, visitor type “Other” · left alone")}</span>'
+          f'<span><i style="background:{MAP_COLOR["unlikely"]}"></i>{t("Unlikely · left alone")}</span>'
+          f'<span><i style="background:{MAP_COLOR["empty"]};border:1px solid var(--axis)"></i>{t("Not arrived yet")}</span></div>')
 
 
 # --------------------------------------------------------------------------- the live part
@@ -170,42 +174,43 @@ def floor() -> None:
     month = ui.MONTHS[seen.iloc[-1]["Month"]] if pos else "—"
 
     ui.kpis([
-        {"label": "Visitors so far", "value": f"{pos:,}", "sub": f"of {N:,} · now in {month}", "tone": "brand",
-         "icon": "🚶"},
-        {"label": "Coupons offered", "value": f"{n_coupon:,}", "sub": "hesitant returning visitors", "tone": "warn",
+        {"label": t("Visitors so far"), "value": f"{pos:,}", "sub": t("of {n} · now in {month}", n=f"{N:,}", month=month),
+         "tone": "brand", "icon": "🚶"},
+        {"label": t("Coupons offered"), "value": f"{n_coupon:,}", "sub": t("hesitant returning visitors"), "tone": "warn",
          "icon": "🎟️"},
-        {"label": "Chats opened", "value": f"{n_chat:,}", "sub": "hesitant new visitors", "icon": "💬"},
-        {"label": "Left alone", "value": f"{pos - n_coupon - n_chat:,}", "sub": "the rule said no action",
+        {"label": t("Chats opened"), "value": f"{n_chat:,}", "sub": t("hesitant new visitors"), "icon": "💬"},
+        {"label": t("Left alone"), "value": f"{pos - n_coupon - n_chat:,}", "sub": t("the rule said no action"),
          "icon": "✋"},
-        {"label": "Acted on", "value": f"{(n_coupon + n_chat) / pos:.0%}" if pos else "—",
-         "sub": "of the visitors so far", "tone": "good"},
+        {"label": t("Acted on"), "value": f"{(n_coupon + n_chat) / pos:.0%}" if pos else "—",
+         "sub": t("of the visitors so far"), "tone": "good"},
     ])
 
     left, right = st.columns([1.1, 1])
     with left:
-        with ui.panel("Arrivals", "newest first · bar = purchase probability, ticks at the two fixed thresholds"):
+        with ui.panel(t("Arrivals"), t("newest first · bar = purchase probability, ticks at the two fixed thresholds")):
             html(feed_html(seen))
     with right:
-        with ui.panel("Floor map", "one square per visit, in arrival order"):
+        with ui.panel(t("Floor map"), t("one square per visit, in arrival order")):
             html(map_svg(ss.sf_order, pos) + LEGEND)
 
     if pos and not ss.sf_play:
         last = int(seen.index[-1])
         a, b = st.columns([3, 1], vertical_alignment="center")
-        a.caption(f"Paused on visit #{last}. Open it to see why the model scored it this way and what the agent "
-                  "would write.")
-        if b.button("Open in simulation →", width="stretch", key="sf_open"):
+        a.caption(t("Paused on visit #{n}. Open it to see why the model scored it this way and what the agent "
+                    "would write.", n=last))
+        if b.button(t("Open in simulation →"), width="stretch", key="sf_open"):
             ss.sim_visit = last
             ss.pop("pick", None)
             ss.pop("last_filter", None)
             st.switch_page("views/simulation.py")
 
     if pos >= N:
-        st.success(f"Closing time. All {N:,} visitors came through: {n_coupon:,} coupons, {n_chat:,} chats, and "
-                   f"{N - n_coupon - n_chat:,} visits left alone.", icon=":material/storefront:")
+        st.success(t("Closing time. All {n} visitors came through: {c} coupons, {h} chats, and {a} visits left alone.",
+                     n=f"{N:,}", c=f"{n_coupon:,}", h=f"{n_chat:,}", a=f"{N - n_coupon - n_chat:,}"),
+                   icon=":material/storefront:")
 
     if pos:
-        with ui.panel("How these visits really ended", "the recorded outcome of the visitors so far"):
+        with ui.panel(t("How these visits really ended"), t("the recorded outcome of the visitors so far")):
             groups = [
                 ("Likely buyers", seen["segment"] == "buyer", SEGMENTS["buyer"]["color"]),
                 ("Got a coupon", seen["action"] == "coupon", ACTION_COLOR["coupon"]),
@@ -216,12 +221,12 @@ def floor() -> None:
             for name, mask, color in groups:
                 n = int(mask.sum())
                 rate = f"{seen.loc[mask, 'Revenue'].mean():.0%}" if n else "—"
-                cells.append(f'<div style="--c:{color}"><small>{name}</small><b>{rate}</b>'
-                             f'<span>bought · {n:,} visits</span></div>')
+                cells.append(f'<div style="--c:{color}"><small>{t(name)}</small><b>{rate}</b>'
+                             f'<span>{t("bought · {n} visits", n=f"{n:,}")}</span></div>')
             html(f'<div class="sf-out">{"".join(cells)}</div>')
-            ui.note("The dataset was recorded without any coupons or chats, so these rates are what happened "
-                    "<b>with no intervention</b>. They show which visitors the rule picks, not how well a coupon "
-                    "or a chat works.")
+            ui.note(t("The dataset was recorded without any coupons or chats, so these rates are what happened "
+                      "<b>with no intervention</b>. They show which visitors the rule picks, not how well a coupon "
+                      "or a chat works."))
 
 
 floor()

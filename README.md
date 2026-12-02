@@ -25,6 +25,8 @@ A multi-page **Streamlit app** reads the artifacts the Flow writes:
 | **Data & contract** | Data quality checks, cleaning actions, the split, and the searchable dataset contract |
 | **Settings** | Every rule the app runs on, read-only from `config.yaml`: the thresholds and how they were validated, the intervention matrix (computed by the pipeline's own function), the model, the agent's limits and fallback templates, usage caps, and who may change what. Policy settings are marked 🔒 |
 
+**Hebrew and dark mode.** Every page is available in English and in Hebrew (right to left), and in a light or a dark theme. Switch both from the sidebar, or with `?lang=he` and `?theme=dark` in the URL. The agents write in English, the language of the project's documentation, so their text is shown as written. `tests/check_i18n.py` checks that every interface string has a Hebrew translation and that every page runs in both languages and both themes.
+
 ## Dataset
 
 [UCI Online Shoppers Purchasing Intention](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset), 12,330 sessions, 15.5% purchases. Licensed CC BY 4.0. Target: `Revenue`.

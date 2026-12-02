@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
+from app.i18n import t
+
 
 def load_secrets_into_env() -> None:
     """On Streamlit Cloud the key lives in st.secrets; the agents read it from the environment.
@@ -44,14 +46,14 @@ def take_llm_call(cfg: dict) -> str | None:
     per_session, per_day = _caps(cfg)
     used = st.session_state.get("_llm_calls", 0)
     if used >= per_session:
-        return f"this session already used its {per_session} AI-written messages"
+        return t("this session already used its {n} AI-written messages", n=per_session)
     counter = _daily_counter()
     today = datetime.now(timezone.utc).date()
     with counter["lock"]:
         if counter["day"] != today:
             counter["day"], counter["n"] = today, 0
         if counter["n"] >= per_day:
-            return f"the app's daily limit of {per_day} AI-written messages was reached"
+            return t("the app's daily limit of {n} AI-written messages was reached", n=per_day)
         counter["n"] += 1
     st.session_state["_llm_calls"] = used + 1
     return None

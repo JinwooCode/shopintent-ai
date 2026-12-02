@@ -29,37 +29,53 @@ if str(ROOT) not in sys.path:
 st.set_page_config(page_title="ShopIntent AI", page_icon="🛒", layout="wide",
                    initial_sidebar_state="expanded")
 
-from app import ui  # noqa: E402
+from app import i18n, ui  # noqa: E402
+from app.i18n import t  # noqa: E402
 from app.llm_quota import load_secrets_into_env  # noqa: E402
 
 load_secrets_into_env()
+i18n.init()
+ss = st.session_state
+
+
+def _set_lang() -> None:
+    ss.lang = "he" if ss._lang_w == "עברית" else "en"
+
+
+def _set_dark() -> None:
+    ss.dark = bool(ss._dark_w)
+
+
+ss._lang_w = i18n.LANGS[i18n.lang()]
+ss._dark_w = i18n.is_dark()
+i18n.sync_url()
 ui.inject_css()
 
 VIEWS = Path(__file__).resolve().parent / "views"
 nav = st.navigation({
-    "Dashboard": [
-        st.Page(VIEWS / "landing.py", title="Home", icon=":material/home:", default=True),
-        st.Page(VIEWS / "overview.py", title="Overview", icon=":material/space_dashboard:", url_path="overview"),
-        st.Page(VIEWS / "simulation.py", title="Visit simulation", icon=":material/play_circle:",
+    t("Dashboard"): [
+        st.Page(VIEWS / "landing.py", title=t("Home"), icon=":material/home:", default=True),
+        st.Page(VIEWS / "overview.py", title=t("Overview"), icon=":material/space_dashboard:", url_path="overview"),
+        st.Page(VIEWS / "simulation.py", title=t("Visit simulation"), icon=":material/play_circle:",
                 url_path="simulation"),
-        st.Page(VIEWS / "floor.py", title="Store floor", icon=":material/storefront:", url_path="floor"),
-        st.Page(VIEWS / "sessions.py", title="Session explorer", icon=":material/table_rows:",
+        st.Page(VIEWS / "floor.py", title=t("Store floor"), icon=":material/storefront:", url_path="floor"),
+        st.Page(VIEWS / "sessions.py", title=t("Session explorer"), icon=":material/table_rows:",
                 url_path="sessions"),
     ],
-    "Analysis": [
-        st.Page(VIEWS / "insights.py", title="Customer insights", icon=":material/insights:",
+    t("Analysis"): [
+        st.Page(VIEWS / "insights.py", title=t("Customer insights"), icon=":material/insights:",
                 url_path="insights"),
-        st.Page(VIEWS / "compare.py", title="Cohort compare", icon=":material/compare_arrows:",
+        st.Page(VIEWS / "compare.py", title=t("Cohort compare"), icon=":material/compare_arrows:",
                 url_path="compare"),
-        st.Page(VIEWS / "model.py", title="Model performance", icon=":material/monitoring:",
+        st.Page(VIEWS / "model.py", title=t("Model performance"), icon=":material/monitoring:",
                 url_path="model"),
     ],
-    "Pipeline": [
-        st.Page(VIEWS / "agents.py", title="Agents & pipeline", icon=":material/smart_toy:",
+    t("Pipeline"): [
+        st.Page(VIEWS / "agents.py", title=t("Agents & pipeline"), icon=":material/smart_toy:",
                 url_path="agents"),
-        st.Page(VIEWS / "data.py", title="Data & contract", icon=":material/fact_check:",
+        st.Page(VIEWS / "data.py", title=t("Data & contract"), icon=":material/fact_check:",
                 url_path="data"),
-        st.Page(VIEWS / "settings.py", title="Settings", icon=":material/lock:", url_path="settings"),
+        st.Page(VIEWS / "settings.py", title=t("Settings"), icon=":material/lock:", url_path="settings"),
     ],
 })
 
@@ -72,10 +88,11 @@ with st.sidebar:
     th = cfg["thresholds"]
     meta = ui.read_json("scientist_dir", "model_meta.json") or {}
     m = meta.get("test_metrics", {}).get("main", {})
+    st.segmented_control(t("Language"), list(i18n.LANGS.values()), key="_lang_w", on_change=_set_lang,
+                         required=True, width="stretch")
+    st.toggle(t("Dark mode"), key="_dark_w", on_change=_set_dark)
     ui.html(f"""
-<div class="side-card"><i></i><b>Simulation mode</b><br>Completed visits from the UCI Online Shoppers
-dataset are replayed. Nothing here is live traffic.</div>
-<div class="side-card"><b>Main model</b> · gradient boosting, no PageValues<br>
-Test ROC-AUC <b>{m.get('roc_auc', 0):.2f}</b> · PR-AUC <b>{m.get('pr_auc', 0):.2f}</b><br>
-<b>Fixed rule</b> · buyer ≥ {th['buyer_from']:.0%} · hesitant {th['unlikely_below']:.0%}–{th['buyer_from']:.0%}
-· unlikely &lt; {th['unlikely_below']:.0%}</div>""")
+<div class="side-card"><i></i><b>{t("Simulation mode")}</b><br>{t("Completed visits from the UCI Online Shoppers dataset are replayed. Nothing here is live traffic.")}</div>
+<div class="side-card"><b>{t("Main model")}</b> · {t("gradient boosting, no PageValues")}<br>
+{t("Test ROC-AUC <b>{roc}</b> · PR-AUC <b>{pr}</b>", roc=f"{m.get('roc_auc', 0):.2f}", pr=f"{m.get('pr_auc', 0):.2f}")}<br>
+<b>{t("Fixed rule")}</b> · {t("buyer from {hi} · hesitant {lo} to {hi} · unlikely below {lo}", hi=f"{th['buyer_from']:.0%}", lo=f"{th['unlikely_below']:.0%}")}</div>""")

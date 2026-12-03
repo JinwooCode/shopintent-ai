@@ -700,6 +700,9 @@ button[data-testid^="stBaseButton-secondary"]:disabled {opacity: .45;}
 .stNumberInput input, .stTextInput input, textarea {background: var(--soft) !important; color: var(--ink) !important;
   border-color: var(--line) !important;}
 [data-baseweb="select"] *, [data-baseweb="input"] input {color: var(--ink) !important;}
+/* Streamlit 1.67 draws selectboxes and multiselects with react-aria: the closed box is its role="group" */
+.react-aria-ComboBox > [role="group"] {background: var(--soft) !important; border-color: var(--line) !important;}
+.react-aria-ComboBox input, .react-aria-ComboBox button {color: var(--ink) !important;}
 input::placeholder, textarea::placeholder {color: var(--faint) !important;}
 [data-testid="stNumberInputStepDown"], [data-testid="stNumberInputStepUp"] {background: var(--soft) !important; color: var(--ink-2) !important;}
 [data-baseweb="popover"] > div, [data-baseweb="popover"] ul, [data-baseweb="menu"], [role="listbox"] {

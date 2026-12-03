@@ -2,6 +2,35 @@
 
 Predicting online shopper purchase intent with CrewAI and Streamlit.
 
+**▶ Live app: https://shopintent-ai-kpctzycmwrxntl9nqrurmw.streamlit.app/** (no installation needed; English or Hebrew, light or dark)
+
+## What it does
+
+An online store wants to know whether a visitor is about to buy, and to step in only when that can help.
+ShopIntent AI scores each visit with a machine-learning model (the probability that the visit ends in a purchase),
+a **fixed rule** turns that probability into a decision, and only then does an **AI agent** write the wording:
+
+1. **Model → probability.** Gradient boosting trained on the 12,330 sessions of the UCI dataset, without `PageValues` (it gives the answer away).
+2. **Rule → decision.** Likely buyer (≥ 50%) or unlikely (< 20%): no intervention. Hesitant (20–50%): a coupon for a returning visitor, a live-chat invitation for a new one.
+3. **Agent → message.** The intervention agent writes the coupon or chat text. It cannot change the decision, the discount or the code, and a validation gate checks every message.
+
+Behind the app, a **CrewAI Flow** with two crews of three agents each prepares everything: it validates and documents the data, finds business insights, explains the model and writes the model card. Every agent's output passes a validation gate before the next stage runs. The data are completed sessions, so the app is a **simulation** that replays visits, not live traffic.
+
+## Quick start
+
+```bash
+git clone https://github.com/JinwooCode/shopintent-ai.git
+cd shopintent-ai
+py -3.12 -m venv .venv
+.venv\Scripts\activate                 # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+streamlit run app/streamlit_app.py     # opens http://localhost:8501
+```
+
+The trained models and all pipeline outputs are committed, so the app runs right away. An OpenAI API key (in `.env`, see `.env.example`) is needed only for the agents to write new text; without one, every agent uses its validated fallback. To rebuild everything from the raw CSV: `python -m src.flow` (or `python -m src.flow --no-llm` for a run with no API calls).
+
+## How it is built
+
 A **CrewAI Flow** coordinates two agent crews:
 
 | Crew | Role | Outputs (`artifacts/`) |

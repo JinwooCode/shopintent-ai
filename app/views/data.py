@@ -54,7 +54,7 @@ with c2:
         sp = pd.DataFrame([{"split": names.get(k, k.capitalize()), "sessions": v["sessions"],
                             "rate": v["purchase_rate"]} for k, v in ev["split"].items()])
         ui.chart(alt.Chart(sp).mark_bar(cornerRadiusEnd=4, color=ui.MAIN, size=20).encode(
-            y=alt.Y("split:N", sort=None, title=None), x=alt.X("sessions:Q", title=t("Sessions")),
+            y=alt.Y("split:N", sort=None, title=None), x=alt.X("sessions:Q", title=t("Sessions"), axis=alt.Axis(tickCount=5)),
             tooltip=[alt.Tooltip("split:N", title=t("Split")), alt.Tooltip("sessions:Q", format=",", title=t("Sessions")),
                      alt.Tooltip("rate:Q", format=".1%", title=t("Purchase rate"))],
         ), height=120)

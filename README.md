@@ -56,6 +56,8 @@ A multi-page **Streamlit app** reads the artifacts the Flow writes:
 
 **Hebrew and dark mode.** Every page is available in English and in Hebrew (right to left), and in a light or a dark theme. Switch both from the sidebar, or with `?lang=he` and `?theme=dark` in the URL. The agents write in English, the language of the project's documentation, so their text is shown as written. `tests/check_i18n.py` checks that every interface string has a Hebrew translation and that every page runs in both languages and both themes.
 
+**Tests.** `python tests/test_decision.py` checks the business rule `decide()` against the real `config.yaml`: the two boundaries (exactly 0.20 is hesitant, just below is unlikely; exactly 0.50 is buyer, just below is hesitant), coupon for a hesitant returning visitor and chat for a hesitant new one, no intervention for the `Other` visitor type or for buyer and unlikely visits, and a fallback to no intervention for an unknown visitor type. It also runs under pytest.
+
 ## Dataset
 
 [UCI Online Shoppers Purchasing Intention](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset), 12,330 sessions, 15.5% purchases. Licensed CC BY 4.0. Target: `Revenue`.
